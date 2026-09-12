@@ -3,6 +3,7 @@ import { loadTrayIcon } from "./icon.js";
 
 export function createTray(opts: {
   onShowSettings: () => void;
+  onShowOnboarding: () => void;
   onToggleHotkey: () => void;
   onQuit: () => void;
   isHotkeyActive: () => boolean;
@@ -14,7 +15,8 @@ export function createTray(opts: {
     Menu.buildFromTemplate([
       { label: "VoiceFlow", enabled: false },
       { type: "separator" },
-      { label: "Apri Impostazioni…", click: opts.onShowSettings },
+      { label: "Impostazioni…", click: opts.onShowSettings },
+      { label: "Rifai tutorial", click: opts.onShowOnboarding },
       {
         label: opts.isHotkeyActive() ? "Pausa dettatura" : "Riprendi dettatura",
         click: () => {

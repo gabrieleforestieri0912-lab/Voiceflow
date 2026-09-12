@@ -32,7 +32,6 @@ export default function App() {
 
   const refreshDevices = useCallback(async () => {
     try {
-      // Richiede permesso microfono per avere label
       await navigator.mediaDevices.getUserMedia({ audio: true }).then((st) => {
         st.getTracks().forEach((t) => t.stop());
       }).catch(() => {});
@@ -56,9 +55,6 @@ export default function App() {
     setSettings(updated);
   }, []);
 
-  // Chiude una sessione: stop registrazione → trascrizione → iniezione.
-  // Idempotente: può essere chiamata sia dal rilascio del tasto sia dallo start
-  // del microfono completato in ritardo.
   const finishSession = useCallback(
     async (session: Session) => {
       if (session.finished) return;
@@ -84,7 +80,6 @@ export default function App() {
           return;
         }
         setLastText(res.text);
-        // Iniezione nell'app attiva
         const inj = (await window.voiceflow.invoke("input:injectText", res.text)) as { ok: boolean; error?: string };
         if (!inj.ok) {
           setStatus("error");
@@ -103,11 +98,8 @@ export default function App() {
     [settings, loadSettings],
   );
 
-  // Hotkey push-to-talk: main invia eventi hotkey:down / hotkey:up
   useEffect(() => {
     const offDown = window.voiceflow.on("hotkey:down", () => {
-      // Sessione precedente rimasta appesa (es. microfono mai partito): chiudila,
-      // altrimenti la dettatura resterebbe bloccata per sempre.
       const stale = sessionRef.current;
       if (stale) {
         stale.finished = true;
@@ -131,7 +123,6 @@ export default function App() {
             return;
           }
           session.handle = handle;
-          // Il tasto è stato rilasciato mentre il microfono si apriva: finalizza ora.
           if (session.stopRequested) await finishSession(session);
         } catch (e) {
           session.finished = true;
@@ -151,7 +142,6 @@ export default function App() {
         return;
       }
       session.stopRequested = true;
-      // Se il microfono non è ancora pronto, finishSession parte al termine dello start.
       if (session.handle) void finishSession(session);
     });
 
@@ -185,7 +175,6 @@ export default function App() {
           </div>
         </header>
 
-        {/* Stato */}
         <div
           className={[
             "mb-6 rounded-2xl border p-4",
@@ -309,11 +298,31 @@ export default function App() {
             />
           </label>
 
-          <div className="rounded-xl bg-amber-950/30 p-3 text-xs leading-5 text-amber-200/90">
-            <strong>Checkpoint 2 — verifica hotkey:</strong> tieni premuto Ctrl+Spazio e parla — l&apos;overlay deve apparire. Rilascia per
-            trascrivere. Se l&apos;hook globale è bloccato da antivirus/EDR, vedrai un avviso in console e la dettatura non partirà; usa il
-            toggle Pausa/Riprendi dal tray.
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-zinc-950 p-3">
+            <span className="text-xs leading-5 text-zinc-400">
+              Vuoi rifare il tour iniziale? Lo ritrovi in <strong className="text-zinc-200">Tray → Rifai tutorial</strong>.
+            </span>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await window.voiceflow.invoke("onboarding:reset");
+                } catch (e) {
+                  setError((e as Error).message);
+                }
+              }}
+              className="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-100"
+            >
+              Rifai tutorial
+            </button>
           </div>
+
+          {settings.onboarding_completed === false && (
+            <div className="rounded-xl border border-amber-500/20 bg-amber-950/20 px-3 py-2 text-xs leading-5 text-amber-200/90">
+              Onboarding non completato — l&apos;app mostra il tutorial al prossimo avvio. Completalo dal tray (Rifai tutorial) o chiudi questa
+              finestra per restare in background.
+            </div>
+          )}
         </section>
 
         <footer className="mt-6 text-xs text-zinc-500">

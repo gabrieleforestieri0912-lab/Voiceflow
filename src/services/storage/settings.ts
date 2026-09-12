@@ -25,6 +25,8 @@ export type AppSettings = {
   language: string; // "auto" | "it" | "en"
   supabaseUrl: string | null;
   transcribeFunctionUrl: string | null;
+  onboarding_completed: boolean;
+  onboarding_completed_at: string | null;
 };
 
 const DEFAULTS: AppSettings = {
@@ -35,6 +37,8 @@ const DEFAULTS: AppSettings = {
   language: "auto",
   supabaseUrl: null,
   transcribeFunctionUrl: null,
+  onboarding_completed: false,
+  onboarding_completed_at: null,
 };
 
 type StoreLike = {
@@ -96,4 +100,9 @@ export function setSetting<K extends keyof AppSettings>(key: K, value: AppSettin
 
 export function getStorageBackend(): "electron-store" | "memory" | "none" {
   return backend;
+}
+
+// Compat alias — vecchio nome usato in alcuni branch
+export function isUsingBetterSqlite(): boolean {
+  return false;
 }

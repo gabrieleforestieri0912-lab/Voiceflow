@@ -4,7 +4,6 @@
  * MVP: default "Ctrl+Space" (hold = registra, release = trascrivi).
  * Usa hook low-level non-bloccante: non interferisce con input normale tranne la hotkey target.
  *
- * Verifica richiesta in Checkpoint 2: key-down/key-up distinti, nessun blocco input normale.
  * Se uiohook-napi non è disponibile / prebuild fallisce, il modulo esporta un fallback che
  * logga e non registra (l'app resta usabile via click-to-toggle futuro).
  */
@@ -23,6 +22,11 @@ let isHotkeyHeld = false;
 let uIOhookRef: typeof import("uiohook-napi").uIOhook | null = null;
 let UiohookKeyRef: typeof import("uiohook-napi").UiohookKey | null = null;
 let hookStarted = false;
+let lastHookError: string | null = null;
+
+export function getLastHookError(): string | null {
+  return lastHookError;
+}
 
 async function ensureHook() {
   if (uIOhookRef) return uIOhookRef;
@@ -32,6 +36,7 @@ async function ensureHook() {
     UiohookKeyRef = mod.UiohookKey;
     return uIOhookRef;
   } catch (err) {
+    lastHookError = (err as Error).message;
     console.warn("[voiceflow] uiohook-napi non disponibile — hotkey globale disabilitata:", err);
     return null;
   }
@@ -45,7 +50,6 @@ function parseHotkey(hotkey: string) {
     shift: parts.includes("shift"),
     meta: parts.includes("meta") || parts.includes("win") || parts.includes("cmd"),
     space: parts.includes("space"),
-    // estensibile: altri tasti se necessario in Fase 2
   };
 }
 
@@ -81,17 +85,13 @@ export async function registerHotkey(
   }
 
   const parsed = parseHotkey(hotkey);
-  // MVP supporta solo Ctrl+Space; se altro, logga ma prova comunque Ctrl+Space logic
   if (!parsed.ctrl || !parsed.space) {
     console.warn(`[voiceflow] hotkey "${hotkey}" non è Ctrl+Space — MVP usa comunque Ctrl+Space come fallback.`);
   }
 
-  // Listener keydown
   const onKeydown = (e: { keycode: number }) => {
     if (keyIsCtrl(e.keycode)) ctrlDown = true;
     if (keyIsSpace(e.keycode)) spaceDown = true;
-
-    // Attiva solo su Ctrl tenuto + Space premuto (push-to-talk)
     if (ctrlDown && spaceDown && !isHotkeyHeld) {
       isHotkeyHeld = true;
       downHandler?.();
@@ -102,19 +102,15 @@ export async function registerHotkey(
     const wasHeld = isHotkeyHeld;
     if (keyIsCtrl(e.keycode)) ctrlDown = false;
     if (keyIsSpace(e.keycode)) spaceDown = false;
-
-    // Rilascia quando uno dei due viene rilasciato
     if (wasHeld && (!ctrlDown || !spaceDown)) {
       isHotkeyHeld = false;
       upHandler?.();
     }
-    // Se solo Ctrl viene rilasciato ma Space era l'ultimo, comunque up
     if (!ctrlDown && !spaceDown && wasHeld) {
       isHotkeyHeld = false;
     }
   };
 
-  // Rimuovi listener precedenti se presenti
   try {
     hook.off("keydown", onKeydown);
     hook.off("keyup", onKeyup);
@@ -125,12 +121,12 @@ export async function registerHotkey(
   hook.on("keydown", onKeydown);
   hook.on("keyup", onKeyup);
 
-  // Avvia hook se non già avviato
   if (!hookStarted) {
     try {
       hook.start();
       hookStarted = true;
     } catch (err) {
+      lastHookError = (err as Error).message;
       console.error("[voiceflow] uIOhook.start() failed:", err);
       return false;
     }
@@ -152,8 +148,6 @@ export function unregisterHotkey(): void {
   try {
     uIOhookRef.removeAllListeners("keydown");
     uIOhookRef.removeAllListeners("keyup");
-    // Nota: non chiamiamo stop() qui per non interrompere altri listener futuri;
-    // lo stop globale avviene in before-quit.
   } catch (err) {
     console.warn("[voiceflow] unregisterHotkey error:", err);
   }
@@ -169,8 +163,6 @@ export function isHotkeyActive(): boolean {
 
 /**
  * Ferma definitivamente l'hook low-level.
- * Va chiamata su quit: il thread nativo di uiohook tiene vivo il processo se non fermato,
- * causando processi orfani dopo la chiusura (vedi docs/scope.md §8).
  */
 export function stopHotkey(): void {
   unregisterHotkey();
@@ -186,4 +178,48 @@ export function stopHotkey(): void {
 
 export function getHotkey(): string {
   return hotkeyString;
+}
+
+/**
+ * Test diagnostico per Giorno 2 — verifica che l'hook tastiera globale funzioni
+ * nell'ambiente reale. Rileva blocchi da antivirus/EDR o prebuild nativo mancante.
+ */
+export async function testHook(): Promise<{ ok: boolean; reason: string; canRetry: boolean }> {
+  const hook = await ensureHook();
+  if (!hook || !UiohookKeyRef) {
+    const msg = lastHookError ?? "uiohook-napi non disponibile (prebuild nativo mancante o bloccato)";
+    return {
+      ok: false,
+      reason: `${msg}. Possibili cause: antivirus/EDR che blocca moduli nativi, oppure installazione corrotta. Prova: 1) aggiungi VoiceFlow alla whitelist dell'antivirus, 2) reinstalla l'app, 3) usa il toggle Pausa/Riprendi dal tray per riattivare.`,
+      canRetry: true,
+    };
+  }
+  if (!hookStarted) {
+    try {
+      hook.start();
+      hookStarted = true;
+      active = true;
+    } catch (err) {
+      lastHookError = (err as Error).message;
+      return {
+        ok: false,
+        reason: `Avvio hook fallito: ${(err as Error).message}. Se usi antivirus aziendale (CrowdStrike, SentinelOne, Defender for Endpoint), l'hook tastiera globale potrebbe essere bloccato da policy. Aggiungi VoiceFlow alle eccezioni o usa l'app dal tray con "Rifai tutorial" dopo aver sbloccato.`,
+        canRetry: true,
+      };
+    }
+  }
+  if (!active) {
+    return {
+      ok: false,
+      reason:
+        "Hook installato ma non attivo. Premi Pausa/Riprendi dal tray per riattivarlo. Se resta inattivo, l'antivirus potrebbe impedirne l'esecuzione.",
+      canRetry: true,
+    };
+  }
+  return {
+    ok: true,
+    reason:
+      "Hook globale attivo: tieni premuto Ctrl+Space — l'overlay deve apparire. Se non appare, verifica che nessun'altra app stia intercettando Ctrl+Space.",
+    canRetry: false,
+  };
 }

@@ -12,6 +12,14 @@ const ALLOWED_INVOKE = new Set([
   "tray:update",
   "app:getVersion",
   "app:getPath",
+  // Onboarding Giorno 2
+  "permissions:checkMic",
+  "permissions:checkHook",
+  "permissions:openMicSettings",
+  "onboarding:complete",
+  "onboarding:skip",
+  "onboarding:minimizeToTray",
+  "onboarding:reset",
 ]);
 
 const ALLOWED_ON = new Set([
@@ -19,6 +27,8 @@ const ALLOWED_ON = new Set([
   "hotkey:down",
   "hotkey:up",
   "overlay:state",
+  "onboarding:reset-ui",
+  "onboarding:show",
 ]);
 
 const ALLOWED_SEND = new Set(["renderer:recording-state"]);
