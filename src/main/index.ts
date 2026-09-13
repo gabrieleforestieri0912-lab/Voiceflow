@@ -125,9 +125,20 @@ function setupIpc() {
     updateOverlayState(overlayWindow, state);
   });
 
-  ipcMain.handle("transcription:transcribe", async (_e, payload: { audioBase64: string; mimeType: string }) => {
-    return { ok: false, error: "Usa il client transcription dal renderer (Supabase Edge Function proxy).", payload };
-  });
+  ipcMain.handle(
+    "transcription:transcribe",
+    async (_e, payload: { audioBase64: string; mimeType: string; language?: string; vocabulary?: string[] }) => {
+      try {
+        const { transcribeInMain } = await import("./transcription.js");
+        const res = await transcribeInMain(payload);
+        // Normalizza per il renderer: { text } | { error }
+        if ("text" in res) return { ok: true, text: res.text };
+        return { ok: false, error: res.error, code: (res as { code?: string }).code };
+      } catch (err) {
+        return { ok: false, error: `Errore interno trascrizione: ${(err as Error).message}`, code: "MAIN_CRASH" };
+      }
+    },
+  );
 
   ipcMain.handle("input:injectText", async (_e, text: string) => {
     const { injectText } = await import("../services/input-injection/inject.js");
