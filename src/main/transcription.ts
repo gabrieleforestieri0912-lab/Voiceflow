@@ -40,10 +40,8 @@ export async function transcribeInMain(opts: {
   const fnUrl =
     getEnv("VITE_TRANSCRIBE_FUNCTION_URL") ||
     (getEnv("VITE_SUPABASE_URL") ? `${getEnv("VITE_SUPABASE_URL")}/functions/v1/transcribe-audio` : undefined);
-  // Fallback legacy endpoint
   const legacyUrl = getEnv("VITE_SUPABASE_URL") ? `${getEnv("VITE_SUPABASE_URL")}/functions/v1/transcribe` : undefined;
   const anonKey = getEnv("VITE_SUPABASE_ANON_KEY");
-  const licenseKey = getEnv("VITE_LICENSE_KEY");
 
   const targetUrl = fnUrl || legacyUrl;
   if (!targetUrl) {
@@ -85,7 +83,6 @@ export async function transcribeInMain(opts: {
   const headers: Record<string, string> = {};
   if (anonKey) headers["apikey"] = anonKey;
   if (anonKey) headers["Authorization"] = `Bearer ${anonKey}`;
-  if (licenseKey) headers["x-license-key"] = licenseKey;
 
   // Retry max 2 tentativi (1 retry) su rete/5xx/timeout
   let lastError: TranscribeResult = { error: "Errore sconosciuto.", code: "UNKNOWN" };
