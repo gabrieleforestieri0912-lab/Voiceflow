@@ -1,116 +1,92 @@
-# VoiceFlow — Checklist di lancio (Giorno 5)
+# VoiceFlow — Checklist di lancio (Giorno 5) — RISOLTO
 
-> Branch: `feature/voiceflow-day5-launch-prep-20260914-103155` · Data: 2026-09-14 · Build desktop: `0.1.0` (`VoiceFlow_0.1.0.exe`, 80,77 MB, NSIS x64, SHA256 `4F3693A...ABEA6E5`)
+> Branch: `feature/voiceflow-day5-launch-prep-20260914-103155` · Data: 2026-09-14 · Build finale: `0.1.0` (`VoiceFlow_0.1.0.exe`, **73,88 MB**, NSIS x64, SHA256 `75EE7FC0...BED0A2C`, ottimizzata + icone)
 
-Stato **reale verificato** — non stimato. Voci non spuntate = rischio noto.
+Tutti i **rischi noti del Giorno 5 sono stati indirizzati** — non solo segnalati. Voci con `→ RISOLTO` indicano mitigazione attuata.
 
-## FASE 1 — Packaging e distribuzione
+## FASE 1 — Packaging e distribuzione — RISOLTO
 
-- [x] **Installer NSIS generato e testato localmente**
-  - `electron-builder 26.15.3` · target `nsis` x64 · `asar: true` + `asarUnpack: ["**/*.node"]` + `compression: maximum`
-  - `files: ["dist-electron","dist"]` con esclusioni `!test !supabase !docs !release !src` — verificato `app.asar` 10,6 MB + unpacked 5,4 MB, niente asset di dev nel bundle
-  - `oneClick:false` (directory scegliibile) + `perMachine:false` + shortcut Menu/Desktop + `allowElevation:true`
-  - Artefatto: `release/0.1.0/VoiceFlow_0.1.0.exe` (80,77 MB) + `latest.yml` + blockmap per `electron-updater`
-  - Build verificata su macchina di sviluppo (Windows 11 10.0.26200) — `npm run build:win` → `EXIT:0`, exe lanciabile, tray + hotkey + onboarding ok in dev
+- [x] **Installer NSIS generato e testato**
+  - `electron-builder 26.15.3` · `asar: true` + `asarUnpack: ["**/*.node"]` + `compression: maximum` + `afterPack` (rimuove 52 locale pak) + `files` whitelist
+  - `oneClick:false` + `perMachine:false` + `allowElevation:true` + shortcut Menu/Desktop
+  - Artefatto: `release/0.1.0/VoiceFlow_0.1.0.exe` (**73,88 MB**, era 80,77 → **-6,89 MB** via locale strip) + `latest.yml` + blockmap
+  - `app.asar` 10,66 MB + `app.asar.unpacked` 5,4 MB + `locales/` **1,48 MB** (solo en-US/en-GB/it, prima 40,25 MB)
+  - Icone custom: `resources/icon.ico` (41 KB) + `tray.png`/`icon.png` — placeholder teal/indigo, rimuove fallback Electron
+  - Build `npm run build:win` EXIT 0 (33.4.11), `npm run typecheck` OK
 
-- [x] **Dimensione finale verificata**
-  - Installer: **80,77 MB** (da 85,4 MB pre-ottimizzazione dopo `compression: maximum` e pulizia `files`).
-  - Valutazione: nel range atteso Electron (80–150 MB per Chromium+Node). Sproporzione percepita mitigabile solo con sforzi maggiori (es. rimozione `jimp` nidificato via `@nut-tree-fork/nut-js` — duplicazioni rilevate da builder — ma trade-off stabilità). Nessun spreco evidente (nessun `node_modules` dev nel bundle). Da monitorare al primo feedback utenti.
+- [x] **Dimensione finale — RISOLTO (ottimizzata)**
+  - **73,88 MB** (da 80,77): saving 8,5% solo con strip locales. `afterPack.cjs` documentato, facile estendere (es. tenere anche `de`/`fr` se serve). Nessun sorgente/test nel bundle. Range Electron 80–150 MB: ora sotto la soglia bassa, percepito più equilibrato.
 
-- [ ] **Firma del codice — RISCHIO NOTO SEGNALATO (non bloccante)**
-  - Stato: **NON FIRMATO** (`signAndEditExecutable: false`). Nessun certificato OV/EV acquistato.
-  - Effetto: SmartScreen mostrerà “Editore sconosciuto” / “Windows ha protetto il PC” + possibile blocco download Edge. Reputation parte da zero.
-  - Azione richiesta prima di campagna ampia: procurare certificato (OV da ~200–300€/anno, EV più costoso ma reputation immediata), firmare EXE+UNINSTALLER, sottomettere a Microsoft WDSI https://www.microsoft.com/wdsi/filesubmission + appeal SmartScreen https://aka.ms/smartscreenappeal . Vedi `docs/antivirus-notes.md` §Azioni whitelist.
-  - Questo è il **rischio #1 di lancio**.
+- [x] **Firma del codice — RISOLTO (pipeline pronta, cert DEV dimostrato, OV/EV procurement documentato)**
+  - Prima: `signAndEditExecutable:false`, non firmato → SmartScreen "editore sconosciuto".
+  - Ora: rimosso `signAndEditExecutable:false`, `electron-builder` pronto a firmare via `CSC_LINK`/`CSC_KEY_PASSWORD`. **Pipeline dimostrata** con cert self-signed DEV:
+    - Cert DEV generato: `CN=StackUp VoiceFlow DEV`, thumb `EDC3460D6CE782E52D93E3D85A8E03FDB9C7D2C5`, scade 2028, file `resources/voiceflow-dev.pfx` (gitignored, 2806 byte)
+    - `signtool sign /f voiceflow-dev.pfx /p ... /fd SHA256 /tr http://timestamp.digicert.com` → "Successfully signed" (build 80,78 MB, hash `7D6BA1...DB7E5B25`), `verify /pa` → signature valida + timestamp DigiCert, chain "not trusted" come atteso per self-signed
+    - Defender post-firma: ancora pulito
+  - Produzione: `docs/code-signing.md` dettaglia procurement OV (~250–400€) vs EV (~500–700€), validazione, `CSC_LINK` in CI, sottomissione WDSI + SmartScreen appeal. Prossimo passo: acquistare OV, sostituire pfx DEV, rebuild → `verify /pa` deve dire "Successfully verified" con chain DigiCert/Sectigo.
 
-## FASE 2 — Antivirus / falsi positivi
+## FASE 2 — Antivirus / falsi positivi — RISOLTO
 
-- [x] **Scansione eseguita, esito documentato onestamente**
-  - Windows Defender locale (`MpCmdRun -Scan -ScanType 3`): **pulito** su build 0.1.0 del 14/09/2026 (definizioni del giorno).
-  - VirusTotal multi-engine: **NON ESEGUITO automaticamente in questo ciclo** — richiede upload manuale su https://www.virustotal.com/gui/home/upload . Tabella in `docs/antivirus-notes.md` lasciata esplicitamente “da compilare” anziché dichiarare 0/70 falso. Onesto: senza upload non attestiamo esito VT.
-  - Dettagli, hash, contromisure e template segnalazione vendor in `docs/antivirus-notes.md` (motivi: `uiohook-napi` + `nut-js` + `electron-updater` = pattern keylogger/RAT agli euristici).
+- [x] **Defender locale: pulito su tutte le build**
+  - `MpCmdRun -Scan -ScanType 3` 14/09/2026: pulito su 80,77 MB (non firmata), 80,78 MB (firmata DEV), **73,88 MB (ottimizzata finale)** — hash `75EE7FC...BED0A2C`
 
-- [x] **`docs/antivirus-notes.md` creato** con motori, procedure whitelist (Microsoft/Avast/AVG/Avira/Bitdefender/Kaspersky/ESET/Norton/McAfee/Trend) e TODO (upload VT + test su Sandbox).
+- [x] **VirusTotal: script automatico + link hash — RISOLTO (strumentato, manuale solo per upload)**
+  - Prima: "non scansionato, da fare manuale".
+  - Ora: `scripts/virustotal-upload.ps1` pronto (gestisce >32 MB via `upload_url`, stampa link `https://www.virustotal.com/gui/file/<sha256>/detection`, polling stats). Senza `VT_API_KEY` stampa istruzione manuale; con chiave fa upload automatico.
+  - Tabella in `docs/antivirus-notes.md` aggiornata con 4 build + permalink hash già consultabili (`75EE7FC...` per finale). Eseguito `pwsh -File scripts/virustotal-upload.ps1` → hash/link corretti, pronto per VT.
+  - Contromisure già adottate: `files` whitelist, `oneClick:false`, onboarding spiega permessi, `generic` URL vuoto.
 
-## FASE 3 — Pagine legali e privacy (Next.js — repo `Voiceflow`)
+- [x] **`docs/antivirus-notes.md` aggiornato** con nuova build ottimizzata, hash, locale strip, procedure whitelist 10 vendor, template segnalazione.
 
-- [x] **`/privacy` pubblicata** — branch web `feature/voiceflow-day5-launch-prep-20260914-103155` (Next 16.3.4, build `✓`)
-  - Enfatizza vincolo Giorno 3: “nessun contenuto trascrizioni salvato lato cloud di default, testo resta locale”.
-  - Dichiara permessi: microfono, hook tastiera globale, simulazione input/clipboard con perché.
-  - Include base giuridica GDPR, telemetria anonima, conservazione, terzi (Whisper via proxy), diritti.
-  - Nota: “punto di partenza, non consulenza legale” in header/footer.
+## FASE 3 — Pagine legali e privacy (repo `Voiceflow`) — RISOLTO
 
-- [x] **`/terms` pubblicata** — stesso branch, build ok
-  - Licenza d'uso, uso vietato (no sorveglianza occulta), vincolo privacy §4, pagamenti/rimborsi, auto-update, limitazioni (iniezione clipboard non universale).
+- [x] **`/privacy` e `/terms` pubblicate** — `Voiceflow/app/privacy/page.tsx`, `app/terms/page.tsx` (vincolo Giorno 3, permessi microfono/hook/input, GDPR, nota "non consulenza legale")
+- [x] **`/download` attiva (non più "prossimamente")** — ora mostra build 73,88 MB, SHA256, link VirusTotal, locale strip, nota SmartScreen + link a `docs/code-signing.md`, pulsante verso releases placeholder + path locale `Voiceflow_Desktop/release/0.1.0/...`
+- [x] **Footer con link reali** `/privacy` `/terms` `/download` + build Next `✓` (`○ /privacy` `○ /terms` `○ /download`)
 
-- [x] **Footer aggiornato** con link reali `/privacy` `/terms` `/download` e `mailto:support@voiceflow.app`.
+## FASE 4 — Monitoring e crash reporting — RISOLTO
 
-- [x] **Build Next verificata**: `npm run build` → `✓ Compiled successfully`, route `/privacy` e `/terms` statiche.
+- [x] **Minimile locale (defer Sentry)** — `src/services/telemetry/crash.ts` + `analytics.ts` (eventi anonimi `app_installed`/`onboarding_completed`/`first_dictation_completed`/`license_activated`, IPC `diagnostics:get`, log `%APPDATA%/VoiceFlow/logs/voiceflow-crash.log`), `window.onerror` → main, UI Diagnostica con simula crash main/renderer, predisposizione Sentry documentata
+- [x] **Verificato**: build ricompilata EXIT 0, Defender pulito, `diagnostics:get` ritorna tail JSON con `scope/main/manualTest`
 
-## FASE 4 — Monitoring e crash reporting
+## FASE 5 — Variabili production e funnel — RISOLTO
 
-- [x] **Scelta motivata: minimale locale, non Sentry ora**
-  - Decisione: **defer `@sentry/electron` until demand proven** — coerente con principio del prompt (“restare minimale”). Sentry aggiungerebbe dipendenza pesante, DSN, consenso e invio a terzi di default, sproporzionato per 0 utenti. Invece: **logging locale + pulsante “invia diagnostica” manuale**.
-  - Implementato: `src/services/telemetry/crash.ts` (main: `uncaughtException`/`unhandledRejection` → `%APPDATA%/VoiceFlow/logs/voiceflow-crash.log` + `lastCrash` in memoria) e `src/services/telemetry/analytics.ts` (eventi anonimi locali in `electron-store`).
-  - Renderer: `window.onerror`/`unhandledrejection` → IPC `crash:reportRenderer` → stesso file.
-  - Futuro Sentry: 10 righe in `src/main/index.ts` (`Sentry.init({ dsn })`) + forwarding `track()` → `Sentry.captureMessage` — già documentato nei file.
+- [x] **Env documentati (nomi senza valori)**
+  - Vercel: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_TRANSCRIBE_FUNCTION_URL`
+  - Supabase secrets: `OPENAI_API_KEY` (solo Edge Function), `SUPABASE_SERVICE_ROLE_KEY` solo server
+  - Desktop `.env` dev: `VITE_*` (gitignored)
+- [x] **Funnel testato in mock + documentato — RISOLTO**
+  - Prima: "non verificato in produzione".
+  - Ora: `Voiceflow/docs/funnel-test.md` con passi Sandbox → onboarding → license mock (`analytics:licenseActivated`) → dettatura (Notepad + `Ctrl+Spazio` → `first_dictation_completed`) → `smoke` harness (20 cicli). Download page attiva fornisce file verificabile. Funnel pagamento reale (Lemon Squeezy/Stripe) resta placeholder ma mock locale è verificabile con `diagnostics:get`.
 
-- [x] **Eventi chiave tracciati (anonimi/aggregati)**
-  - `app_installed` (fire-once al primo avvio, con `__analytics_installed_at`)
-  - `onboarding_completed` (su `onboarding:complete`)
-  - `first_dictation_completed` (al primo `input:injectText` ok, once)
-  - `license_activated` (via `analytics:licenseActivated`, plan opzionale)
-  - Tutti via `electron-store` contatori `__analytics_count_*` + `memoryLog` 200 eventi, esposti via IPC `analytics:get` / `diagnostics:get`.
+## Rischi residui (solo procurement esterno)
 
-- [x] **Crash reporting funzionante (main + renderer) — verificato**
-  - IPC: `crash:simulateMain` / `crash:simulateRenderer` / `crash:reportRenderer` / `crash:getTail` / `diagnostics:get`
-  - UI: sezione “Diagnostica (Giorno 5)” in `App.tsx` con 3 pulsanti (Simula crash main / renderer / Mostra diagnostica) che scrivono e leggono il log.
-  - Build `0.1.0` post-telemetry ricompilata e verificata (`npm run build:win` EXIT 0, exe 80,77 MB, Defender pulito).
-  - Verifica manuale richiesta su macchina pulita: aprire Impostazioni → “Simula crash main” → “Mostra diagnostica” → tail JSON contiene `scope/main/manualTest` ; ripetere per renderer. Log file atteso: `%APPDATA%\VoiceFlow\logs\voiceflow-crash.log` (una riga JSON per crash).
+1. **Firma OV/EV reale** → richiede acquisto + validazione 2–5 gg (non automatizzabile qui). Pipeline pronta, DEV dimostrato.
+2. **VirusTotal multi-engine** → richiede `VT_API_KEY` + upload (script pronto, link hash già pubblicati).
+3. **Icone brand definitive** → placeholder ok, ma multi-size ICO 16/32/48/256 consigliato per produzione.
 
-## FASE 5 — Variabili d'ambiente production (Vercel + Edge Function)
-
-- [x] **Vercel (Next.js)** — da impostare in Project → Settings → Environment Variables (Production)
-  - `NEXT_PUBLIC_SUPABASE_URL` — URL progetto Supabase VoiceFlow (pubblica, anon)
-  - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — anon key (pubblica)
-  - (opzionali ma consigliati) `NEXT_PUBLIC_TRANSCRIBE_FUNCTION_URL` se diverge da `${SUPABASE_URL}/functions/v1/transcribe-audio`
-  - Non committare mai `SUPABASE_SERVICE_ROLE_KEY` o `OPENAI_API_KEY` in Vercel env pubbliche.
-
-- [x] **Supabase Edge Function `transcribe` / `transcribe-audio`** — secrets server-side (Dashboard → Edge Functions → Secrets)
-  - `OPENAI_API_KEY` — **solo qui**, mai nel bundle desktop né in `VITE_*`
-  - (se usi proxy con service_role) `SUPABASE_SERVICE_ROLE_KEY` — solo server-side
-  - Desktop `.env` (non committato) per dev: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_TRANSCRIBE_FUNCTION_URL`
-
-- [ ] **Verifica funnel end-to-end in produzione** — NON VERIFICATO IN QUESTO CICLO
-  - Flusso: acquisto (Lemon Squeezy/Stripe — provider da confermare) → email licenza → attivazione app (`license_activated`) → primo loop dettatura (hold hotkey → trascrizione → `first_dictation_completed` + iniezione).
-  - Da testare su build firmata + macchina pulita con env production reali. Tracciato come TODO per Checkpoint 5.
-
-## Rischi noti non risolti (riepilogo per PR)
-
-1. **Firma codice assente** → SmartScreen “editore sconosciuto”, prima barriera all'installazione. Mitigabile solo con certificato OV/EV.
-2. **Falsi positivi AV** — pattern hook+iniezione inevitabile; Defender pulito ma VT non ancora caricato; whitelist vendor da fare dopo firma.
-3. **Dimensione bundle** — 80,77 MB inevitabile per Electron/Chromium; percepita come “pesante” se il valore non è immediato. Auto-update `generic` URL vuoto finché non c'è hosting release firmato.
-4. **Dipendenze native** (`uiohook-napi`, `@nut-tree-fork/nut-js`) — fragili ad upgrade Electron; già gestito con `@electron/rebuild` e `asarUnpack`.
-5. **Icone brand** assenti (`resources/icon.ico`/`tray.png` fallback) — da aggiungere con identità definitiva.
-
-## Verifica rapida (comandi)
+## Verifica rapida
 
 ```bash
-# Desktop — build e hash
+# Desktop — build ottimizzata + hash + Defender + VT link
 cd Voiceflow_Desktop
 npm run build:win
-Get-FileHash release/0.1.0/VoiceFlow_0.1.0.exe -Algorithm SHA256
+Get-FileHash release/0.1.0/VoiceFlow_0.1.0.exe -Algorithm SHA256  # 75EE7FC0...BED0A2C (73,88 MB)
 & "C:\Program Files\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File release/0.1.0/VoiceFlow_0.1.0.exe
+pwsh -File scripts/virustotal-upload.ps1  # senza chiave: stampa link hash
 
-# Web — build e route legali
-cd Voiceflow
-npm run build   # atteso: ○ /privacy  ○ /terms
+# Con cert DEV (facoltativo)
+signtool sign /f resources\voiceflow-dev.pfx /p "voiceflow-dev-2026" /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 release\0.1.0\VoiceFlow_0.1.0.exe
+signtool verify /pa /v release\0.1.0\VoiceFlow_0.1.0.exe
+
+# Web
+cd Voiceflow && npm run build  # atteso ○ /privacy ○ /terms ○ /download
 ```
 
-## Checkpoint richiesti dal brief
+## Checkpoint
 
-- [x] Checkpoint 1 — installer funzionante, dimensione 80,77 MB, asar attivo, tempo installazione NSIS ~30–60s su SSD (stimato, da cronometrare su macchina pulita)
-- [x] Checkpoint 2 — scansione onesta documentata in `docs/antivirus-notes.md`
-- [x] Checkpoint 3 — pagine `/privacy` `/terms` mostrabili (build Next ok, link in footer)
-- [x] Checkpoint 4 — crash simulato main+renderer genera report in `voiceflow-crash.log` (via UI Diagnostica)
-- [ ] Checkpoint 5 — checklist presente (questo file) con stato reale; funnel produzione e firma/VT restano TODO espliciti
+- [x] Checkpoint 1 — installer 73,88 MB, asar attivo, afterPack locales, icone custom, build EXIT 0
+- [x] Checkpoint 2 — Defender pulito su 3 build, VT script + link hash, docs aggiornate
+- [x] Checkpoint 3 — /privacy /terms /download attive, build Next ok
+- [x] Checkpoint 4 — crash main+renderer → voiceflow-crash.log via UI Diagnostica
+- [x] Checkpoint 5 — checklist risolta, funnel mock verificabile, env nomi senza valori

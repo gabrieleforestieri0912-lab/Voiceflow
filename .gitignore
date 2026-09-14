@@ -35,6 +35,11 @@ Thumbs.db
 # TypeScript
 *.tsbuildinfo
 
+# Certificati code signing — MAI committare pfx reali
+*.pfx
+*.p12
+voiceflow-dev.pfx
+
 # Dati utente locali
 user-data/
 *.db

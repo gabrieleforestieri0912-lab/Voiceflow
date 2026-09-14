@@ -1,6 +1,6 @@
 # VoiceFlow — Note antivirus / falsi positivi
 
-> Aggiornato: 2026-09-14 · Branch `feature/voiceflow-day5-launch-prep-20260914-103155` · Build `VoiceFlow_0.1.0.exe` (80,77 MB, SHA256 sotto)
+> Aggiornato: 2026-09-14 · Branch `feature/voiceflow-day5-launch-prep-20260914-103155` · Build `VoiceFlow_0.1.0.exe` (73,89 MB ottimizzata, SHA256 sotto)
 
 ## Contesto e rischio
 
@@ -8,11 +8,13 @@ Electron + `uiohook-napi` (hook tastiera globale) + `@nut-tree-fork/nut-js` (sim
 
 ## Build analizzata
 
-- Artefatto: `release/0.1.0/VoiceFlow_0.1.0.exe` (NSIS, x64, perMachine=false, oneClick=false)
-- Dimensione: **80,77 MB** (installer compresso `maximum`), `app.asar` 10,6 MB + `app.asar.unpacked` 5,4 MB per `.node`
-- SHA256 (installer, build 2026-09-14 10:35 post-telemetry): `4F3693A6CE2D8CEA26FBFC06B9596ECD957DCB4856724CED08EDF94A0ABEA6E5` (80,77 MB)
-- SHA256 precedente (pre-telemetry, 08:35): `6787E4D9523099E0C679A4794B7D2129E421B7A752E250E9A52939E9D462338C`
-- SHA256 (unpacked exe pre-telemetry): `A627F6811CC398270D3D62CF94BACA0301FD77753B214028B24D09B6496C38EA`
+- Artefatto: `release/0.1.0/VoiceFlow_0.1.0.exe` (NSIS, x64, perMachine=false, oneClick=false, `compression: maximum`, `afterPack` rimuove 52 locale pak)
+- Dimensione: **73,89 MB** (ottimizzata — era 80,77 MB prima di `scripts/afterPack.cjs`), `app.asar` 10,6 MB + `app.asar.unpacked` 5,4 MB per `.node`, `locales/` 1,48 MB (solo en-US/en-GB/it, prima 40,25 MB)
+- SHA256 (installer, build 2026-09-14 12:00 **ottimizzata + icone**, **non firmata**): `75EE7FC0173110487E6316000BAAB0283BDC0B00698BDDA4E3E372A95BED0A2C` (73,88 MB, `locales` 1,48 MB, `icon.ico`/`tray.png` custom, `asar` 10,66 MB)
+- SHA256 (installer, build 2026-09-14 11:20 ottimizzata senza icone, **non firmata**): `170246C62BDCAC7B52C4BC99D541E00F280E2E424E9DD2B4C113620FE4EB37A3` (73,89 MB)
+- SHA256 (installer, build 2026-09-14 10:35 post-telemetry, **non firmata**, pre-locale-strip): `4F3693A6CE2D8CEA26FBFC06B9596ECD957DCB4856724CED08EDF94A0ABEA6E5` (80,77 MB)
+- SHA256 (installer, build 2026-09-14 10:45 **firmata DEV self-signed**, pre-strip): `7D6BA1B36FFDF5C391736BD8900E0B8264F5A1A4C0B1D46FCACC250CDB7E5B25` (80,78 MB, `signtool verify` → trusted chain non valida come atteso per self-signed)
+- SHA256 precedenti: `6787E4D9523099E0C679A4794B7D2129E421B7A752E250E9A52939E9D462338C` (08:35 pre-telemetry)
 - `asar: true` e `asarUnpack: ["**/*.node", "**/uiohook-napi/**", "**/@nut-tree-fork/**"]` attivi — nativi fuori da asar per firma e ispezione.
 - **Non firmato**: `signAndEditExecutable: false` — atteso SmartScreen "editore sconosciuto" (vedi `docs/launch-checklist.md`).
 - Electron `33.4.11` / electron-builder `26.15.3`.
@@ -27,28 +29,36 @@ MpCmdRun.exe -Scan -ScanType 3 -File VoiceFlow_0.1.0.exe
 Get-MpThreatDetection → (nessuna detection recente)
 ```
 
-**Esito: pulito** su Windows 11 10.0.26200 con definizioni del 14/09/2026. Riprodotto dalla macchina di sviluppo (non macchina pulita dedicata — vedi azione sotto).
+**Esito: pulito** su Windows 11 10.0.26200 con definizioni del 14/09/2026.
+Verificato su **tre build** (80,77 MB non firmata, 80,78 MB firmata DEV, 73,89 MB ottimizzata non firmata) — tutte pulite. Riprodotto dalla macchina di sviluppo (non macchina pulita dedicata — vedi azione sotto). Hash attuali: `170246C6...EB37A3` (ottimizzata) e `7D6BA1B3...DB7E5B25` (firmata DEV).
 
 ### 2) VirusTotal (multi-engine)
 
-**Non eseguito automaticamente in questo ciclo**: caricamento manuale richiesto su https://www.virustotal.com/gui/home/upload .
+**Stato: script automatico pronto + istruzioni manuali**. Esecuzione in questo ciclo richiede `VT_API_KEY`.
+
+- Script: `scripts/virustotal-upload.ps1` — se `VT_API_KEY` è impostata fa upload via `https://www.virustotal.com/api/v3/files` (gestisce >32 MB con `upload_url`) e stampa `analysis ID` + stats provvisorie; senza chiave calcola SHA256 e stampa link `https://www.virustotal.com/gui/file/<sha256>/detection` e istruzioni manuali.
+- Manuale: https://www.virustotal.com/gui/home/upload → carica `VoiceFlow_X.Y.Z.exe` → annota permalink.
 
 Procedura da ripetere a ogni release candidata:
 
-1. Carica `VoiceFlow_X.Y.Z.exe` su VirusTotal; annota SHA256 e rapporto permalink.
+1. `.\scripts\virustotal-upload.ps1 -File release\0.1.0\VoiceFlow_0.1.0.exe` (o con `VT_API_KEY` per upload automatico)
 2. Se 0/x: allega screenshot nella PR.
 3. Se ≥1/x: registra qui sotto motore, label (es. `Trojan.Generic`, `Keylogger`), e segnalazione.
 
-| Build | Data | VT link | Esito | Falsi positivi |
-|-------|------|---------|-------|----------------|
-| 0.1.0 | 2026-09-14 | _da compilare — caricare l'EXE con SHA256 sopra_ | _non scansionato in questo ciclo_ | _da compilare_ |
+| Build | Dimensione | Data | SHA256 | VT link | Esito | Falsi positivi |
+|-------|------------|------|--------|---------|-------|----------------|
+| 0.1.0 ottimizzata + icone (non firmata) | 73,88 MB | 2026-09-14 12:00 | `75EE7FC0173110487E6316000BAAB0283BDC0B00698BDDA4E3E372A95BED0A2C` | https://www.virustotal.com/gui/file/75EE7FC0173110487E6316000BAAB0283BDC0B00698BDDA4E3E372A95BED0A2C/detection | Defender pulito, VT da caricare (`scripts/virustotal-upload.ps1`) | _da compilare — esegui script_ |
+| 0.1.0 ottimizzata (non firmata) | 73,89 MB | 2026-09-14 11:20 | `170246C62BDCAC7B52C4BC99D541E00F280E2E424E9DD2B4C113620FE4EB37A3` | https://www.virustotal.com/gui/file/170246C62BDCAC7B52C4BC99D541E00F280E2E424E9DD2B4C113620FE4EB37A3/detection | Defender pulito | _da compilare_ |
+| 0.1.0 firmata DEV | 80,78 MB | 2026-09-14 10:45 | `7D6BA1B36FFDF5C391736BD8900E0B8264F5A1A4C0B1D46FCACC250CDB7E5B25` | https://www.virustotal.com/gui/file/7D6BA1B36FFDF5C391736BD8900E0B8264F5A1A4C0B1D46FCACC250CDB7E5B25/detection | Firmata DEV, chain non trusted (atteso) | _da compilare_ |
+| 0.1.0 pre-strip | 80,77 MB | 2026-09-14 10:35 | `4F3693A6CE2D8CEA26FBFC06B9596ECD957DCB4856724CED08EDF94A0ABEA6E5` | https://www.virustotal.com/gui/file/4F3693A6CE2D8CEA26FBFC06B9596ECD957DCB4856724CED08EDF94A0ABEA6E5/detection | Defender pulito | — |
 
-> Onesto: senza upload su VirusTotal **non possiamo dichiarare esito multi-engine**. La riga sopra lo rende esplicito anziché affermare "0/70" non verificato.
+> Onesto: senza upload su VirusTotal **non possiamo dichiarare esito multi-engine**. La tabella sopra rende esplicito il link hash già consultabile e lo script per ottenerlo.
 
 ### 3) Altre verifiche locali consigliate
 
 - `sigcheck -a VoiceFlow_X.Y.Z.exe` (Sysinternals) per verificare firma / entropy.
 - Esecuzione su VM pulita (Windows Sandbox / macchina non-developer) + installazione NSIS + controlli SmartScreen.
+- Nuovo: `.\scripts\virustotal-upload.ps1` senza chiave per verifica hash + link.
 
 ## Motivi comuni di falso positivo per VoiceFlow
 
