@@ -68,7 +68,7 @@ export async function transcribeInMain(opts: {
 
   const ext = mimeToExt(opts.mimeType || "audio/webm");
   // Node fetch FormData con Blob
-  const blob = new Blob([buffer], { type: opts.mimeType || "audio/webm" });
+  const blob = new Blob([buffer as unknown as BlobPart], { type: opts.mimeType || "audio/webm" });
 
   const makeForm = () => {
     const form = new FormData();

@@ -3,22 +3,42 @@
   "appId": "com.stackup.voiceflow",
   "productName": "VoiceFlow",
   "asar": true,
+  "asarUnpack": ["**/*.node", "**/uiohook-napi/**", "**/@nut-tree-fork/**"],
+  "compression": "maximum",
   "directories": {
     "output": "release/${version}",
     "buildResources": "resources"
   },
-  "files": ["dist-electron", "dist"],
+  "files": [
+    "dist-electron",
+    "dist",
+    "!**/*.tsbuildinfo",
+    "!**/*.map",
+    "!test/**",
+    "!supabase/**",
+    "!docs/**",
+    "!.smoke-build/**",
+    "!release/**",
+    "!src/**"
+  ],
+  "extraResources": [],
   "win": {
     "target": [{ "target": "nsis", "arch": ["x64"] }],
-    "artifactName": "${productName}_${version}.${ext}"
+    "artifactName": "${productName}_${version}.${ext}",
+    "signAndEditExecutable": false,
+    "verifyUpdateCodeSignature": false
   },
   "nsis": {
     "oneClick": false,
     "perMachine": false,
     "allowToChangeInstallationDirectory": true,
+    "allowElevation": true,
     "deleteAppDataOnUninstall": false,
     "createDesktopShortcut": true,
-    "createStartMenuShortcut": true
+    "createStartMenuShortcut": true,
+    "shortcutName": "VoiceFlow",
+    "uninstallDisplayName": "VoiceFlow",
+    "warningsAsErrors": false
   },
   "publish": {
     "provider": "generic",

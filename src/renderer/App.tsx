@@ -323,6 +323,54 @@ export default function App() {
               finestra per restare in background.
             </div>
           )}
+
+          <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3">
+            <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500">Diagnostica (Giorno 5)</p>
+            <p className="mt-1 text-xs leading-5 text-zinc-500">
+              Log locale + invio manuale — niente Sentry di default. I pulsanti sotto simulano un crash main/renderer e verificano che finisca in{" "}
+              <code className="rounded bg-zinc-900 px-1 py-0.5">%APPDATA%/VoiceFlow/logs/voiceflow-crash.log</code> senza inviare contenuto dettato.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const r = (await window.voiceflow.invoke("crash:simulateMain")) as { ts: string; message: string };
+                  setError(`Crash main simulato @ ${r.ts} — controlla Diagnostica sotto.`);
+                  setStatus("error");
+                }}
+                className="rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800"
+              >
+                Simula crash main
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const r = (await window.voiceflow.invoke("crash:simulateRenderer")) as { ts: string; message: string };
+                  setError(`Crash renderer simulato @ ${r.ts} — controlla log.`);
+                  setStatus("error");
+                }}
+                className="rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800"
+              >
+                Simula crash renderer
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const d = (await window.voiceflow.invoke("diagnostics:get")) as {
+                    crashTail: string;
+                    analytics: unknown;
+                    crashLogPath: string;
+                  };
+                  setLastText(`Diagnostica — log: ${d.crashLogPath}\n\n${d.crashTail}\n\nAnalytics: ${JSON.stringify(d.analytics, null, 2)}`);
+                  setStatus("idle");
+                  setError("");
+                }}
+                className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-100"
+              >
+                Mostra diagnostica
+              </button>
+            </div>
+          </div>
         </section>
 
         <footer className="mt-6 text-xs text-zinc-500">

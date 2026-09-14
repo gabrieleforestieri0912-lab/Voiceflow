@@ -7,6 +7,24 @@ import { registerHotkey, unregisterHotkey, stopHotkey, isHotkeyActive, testHook 
 import { createTray } from "./tray.js";
 import { createOverlayWindow, updateOverlayState } from "./overlay.js";
 import {
+  initCrashReporting,
+  reportRendererCrash,
+  simulateMainCrash,
+  simulateRendererCrash,
+  getLastCrash,
+  getCrashLogPath,
+  readCrashLogTail,
+} from "../services/telemetry/crash.js";
+import {
+  initAnalytics,
+  track,
+  trackOnboardingCompleted,
+  trackFirstDictation,
+  trackLicenseActivated,
+  getAnalyticsLog,
+  getAnalyticsSummary,
+} from "../services/telemetry/analytics.js";
+import {
   createOnboardingWindow,
   getOnboardingWindow,
   showOnboardingWindow,
@@ -142,12 +160,48 @@ function setupIpc() {
 
   ipcMain.handle("input:injectText", async (_e, text: string) => {
     const { injectText } = await import("../services/input-injection/inject.js");
-    return injectText(text);
+    const res = await injectText(text);
+    if (res.ok) trackFirstDictation();
+    return res;
   });
 
   ipcMain.handle("tray:update", async () => true);
   ipcMain.handle("app:getVersion", () => app.getVersion());
   ipcMain.handle("app:getPath", (_e, name: string) => app.getPath(name as never));
+
+  // --- Telemetry / crash reporting ---
+  ipcMain.handle("analytics:track", (_e, name: string, props?: Record<string, string | number | boolean>) => {
+    // whitelist eventi: evita PII arbitraria
+    const allowed = new Set(["app_installed", "onboarding_completed", "first_dictation_completed", "license_activated"]);
+    if (!allowed.has(name)) return { ok: false, error: "evento non consentito" };
+    track(name as never, props);
+    return { ok: true };
+  });
+  ipcMain.handle("analytics:get", () => ({ log: getAnalyticsLog(), summary: getAnalyticsSummary() }));
+  ipcMain.handle("analytics:licenseActivated", (_e, plan?: string) => {
+    trackLicenseActivated(plan);
+    return { ok: true };
+  });
+
+  ipcMain.handle("crash:reportRenderer", (_e, payload: { message: string; stack?: string; type?: string }) => {
+    reportRendererCrash(payload);
+    return { ok: true };
+  });
+  ipcMain.handle("crash:simulateMain", () => simulateMainCrash());
+  ipcMain.handle("crash:simulateRenderer", () => simulateRendererCrash());
+  ipcMain.handle("crash:getLast", () => getLastCrash());
+  ipcMain.handle("crash:getLogPath", () => getCrashLogPath());
+  ipcMain.handle("crash:getTail", (_e, lines?: number) => readCrashLogTail(lines ?? 50));
+  ipcMain.handle("diagnostics:get", () => ({
+    version: app.getVersion(),
+    crashLogPath: getCrashLogPath(),
+    crashTail: readCrashLogTail(30),
+    lastCrash: getLastCrash(),
+    analytics: getAnalyticsSummary(),
+    settings: getSettings(),
+    platform: process.platform,
+    arch: process.arch,
+  }));
 
   ipcMain.handle("permissions:checkHook", async () => {
     try {
@@ -186,6 +240,7 @@ function setupIpc() {
   ipcMain.handle("onboarding:complete", async () => {
     setSetting("onboarding_completed", true);
     setSetting("onboarding_completed_at", new Date().toISOString());
+    trackOnboardingCompleted();
     return getSettings();
   });
 
@@ -255,6 +310,8 @@ app.whenReady().then(async () => {
   });
 
   await initStorage();
+  initCrashReporting();
+  initAnalytics();
 
   await createMainWindow();
   overlayWindow = createOverlayWindow(preload, VITE_DEV_SERVER_URL, RENDERER_DIST);

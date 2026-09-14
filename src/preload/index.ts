@@ -20,6 +20,17 @@ const ALLOWED_INVOKE = new Set([
   "onboarding:skip",
   "onboarding:minimizeToTray",
   "onboarding:reset",
+  // Telemetry / crash (Giorno 5)
+  "analytics:track",
+  "analytics:get",
+  "analytics:licenseActivated",
+  "crash:reportRenderer",
+  "crash:simulateMain",
+  "crash:simulateRenderer",
+  "crash:getLast",
+  "crash:getLogPath",
+  "crash:getTail",
+  "diagnostics:get",
 ]);
 
 const ALLOWED_ON = new Set([
