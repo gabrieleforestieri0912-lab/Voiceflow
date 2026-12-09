@@ -44,7 +44,7 @@ export function Navbar() {
         </div>
         <div className="hidden items-center gap-2 md:flex">
           <ThemeToggle />
-          <ButtonLink href="#pricing" size="sm">
+          <ButtonLink href="/download" size="sm">
             <Download size={15} /> Download
           </ButtonLink>
         </div>
@@ -80,7 +80,7 @@ export function Navbar() {
                   {l.label}
                 </a>
               ))}
-              <ButtonLink href="#pricing" className="mt-2 w-full" onClick={() => setOpen(false)}>
+              <ButtonLink href="/download" className="mt-2 w-full" onClick={() => setOpen(false)}>
                 <Download size={15} /> Download
               </ButtonLink>
             </div>

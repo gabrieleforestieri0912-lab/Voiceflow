@@ -159,7 +159,7 @@ export function Hero() {
           transition={{ duration: 0.7, delay: 0.4, ease: [...EASE] }}
           className="mt-8 flex flex-wrap items-center justify-center gap-3"
         >
-          <ButtonLink href="#pricing" size="lg">
+          <ButtonLink href="/download" size="lg">
             Download
           </ButtonLink>
           <ButtonLink href="#tutorials" variant="ghost" size="lg" onClick={(e) => { e.preventDefault(); runDemo(); }}>

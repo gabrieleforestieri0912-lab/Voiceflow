@@ -139,7 +139,7 @@ export function Pricing() {
                 ))}
               </ul>
               <a
-                href="#top"
+                href="/download"
                 className={cn(
                   "mt-6 inline-flex items-center justify-center rounded-[12px] px-5 py-2.5 text-[15px] font-medium transition-all active:scale-[0.98]",
                   p.hot ? "bg-accent text-black hover:-translate-y-[1px] hover:shadow-glow" : "border border-border hover:border-accent/40"
