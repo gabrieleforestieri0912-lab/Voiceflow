@@ -72,7 +72,7 @@ export function createTray(opts: {
 }
 
 const TRAY_STATES: Record<string, { file: string; tip: string }> = {
-  recording: { file: "tray-recording.png", tip: "VoiceFlow — registrazione… (Esc per annullare)" },
+  recording: { file: "tray-recording.png", tip: "VoiceFlow — registrazione…" },
   processing: { file: "tray-processing.png", tip: "VoiceFlow — trascrizione…" },
 };
 

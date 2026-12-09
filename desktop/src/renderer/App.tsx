@@ -297,7 +297,7 @@ export default function App() {
             />
             {hotkeyError ? <span className="mt-1 block text-xs text-red-300">{hotkeyError}</span> : null}
             <span className="mt-1 block text-xs text-zinc-500">
-              Clicca il campo e premi la nuova combinazione (es. Ctrl+Shift+D). Durante la registrazione premi Esc per annullare.
+              Clicca il campo e premi la nuova combinazione (es. Ctrl+Shift+D). Esc annulla la registrazione con &laquo;premi per iniziare&raquo; o con scorciatoie senza Ctrl: tenendo premuto Ctrl, Windows lo legge come Ctrl+Esc e apre il menu Start.
             </span>
           </label>
 
