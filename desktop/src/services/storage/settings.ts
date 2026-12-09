@@ -1,10 +1,13 @@
 // Storage impostazioni: better-sqlite3 → electron-store → memoria.
+import type { ModeId } from "../modes";
+
 export interface VoiceflowSettings {
   hotkey: string;
   language: string;
   autoLaunch: boolean;
   launchMinimized: boolean;
   microphoneId?: string;
+  mode: ModeId;
   onboarding_completed: boolean;
   onboarding_completed_at: string | null;
 }
@@ -14,6 +17,7 @@ const DEFAULTS: VoiceflowSettings = {
   language: "auto",
   autoLaunch: false,
   launchMinimized: true,
+  mode: "pulito",
   onboarding_completed: false,
   onboarding_completed_at: null,
 };

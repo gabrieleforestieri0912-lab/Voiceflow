@@ -1,6 +1,9 @@
 // Trascrizione dal processo MAIN (superficie attacco minima: mai nel renderer).
 // POST multipart { audio, language?, vocabulary? } → Edge Function transcribe-audio.
 
+import { getSettings } from "../services/storage/settings.js";
+import { applyMode } from "../services/modes.js";
+
 export interface TranscribePayload {
   audioBase64: string;
   mimeType?: string;
@@ -55,7 +58,8 @@ export async function transcribeInMain(payload: TranscribePayload): Promise<{ te
         throw new Error(code);
       }
       if (!data.text) throw new Error("UPSTREAM_EMPTY");
-      return { text: data.text };
+      // Modalità di scrittura scelta nelle impostazioni (Pulito, Email, Elenco…), applicata prima di incollare.
+      return { text: applyMode(data.text, getSettings().mode ?? "pulito") };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       const retryable =

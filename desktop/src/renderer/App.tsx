@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { MODES, type ModeId } from "../services/modes";
 
 declare global {
   interface Window {
@@ -12,11 +13,13 @@ interface Settings {
   autoLaunch: boolean;
   launchMinimized: boolean;
   microphoneId?: string;
+  mode: ModeId;
 }
 
 const DEFAULTS: Settings = {
   hotkey: "Ctrl+Space",
   language: "auto",
+  mode: "pulito",
   autoLaunch: false,
   launchMinimized: true,
 };
@@ -58,6 +61,21 @@ export function App() {
             <option value="en">English</option>
           </select>
         </label>
+      </div>
+      <div style={{ marginTop: 12 }}>
+        <label>
+          Modalità di scrittura{" "}
+          <select value={settings.mode} onChange={(e) => save({ mode: e.target.value as ModeId })}>
+            {MODES.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p style={{ margin: "4px 0 0", fontSize: 12, color: "#a1a1aa" }}>
+          {MODES.find((m) => m.id === settings.mode)?.desc} Puoi dettare «virgola», «punto», «a capo».
+        </p>
       </div>
       <div style={{ marginTop: 12 }}>
         <label>
