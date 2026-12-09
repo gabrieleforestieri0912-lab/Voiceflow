@@ -4,7 +4,18 @@ import path from "node:path";
 import os from "node:os";
 import { initStorage, getSettings, setSetting } from "../services/storage/settings.js";
 import { registerHotkey, unregisterHotkey, stopHotkey, isHotkeyActive, testHook } from "./hotkey.js";
-import { createTray } from "./tray.js";
+import { createTray, refreshTrayMenu } from "./tray.js";
+import {
+  initUpdater,
+  getUpdateStatus,
+  checkForUpdates,
+  restartToUpdate,
+  snoozeUpdate,
+  setAutoUpdate,
+  onUpdateStatus,
+  stopUpdater,
+  getReleaseUrl,
+} from "./updater.js";
 import { createOverlayWindow, updateOverlayState } from "./overlay.js";
 import {
   initCrashReporting,
@@ -135,7 +146,34 @@ function setupIpc() {
     if (key === "autoLaunch" && typeof value === "boolean") {
       app.setLoginItemSettings({ openAtLogin: value, openAsHidden: true });
     }
+    if (key === "autoUpdate" && typeof value === "boolean") {
+      setAutoUpdate(value);
+      refreshTrayMenu();
+    }
     return getSettings();
+  });
+
+  // --- Auto-update (Giorno 6, Fase 3) ---
+  ipcMain.handle("update:getStatus", () => getUpdateStatus());
+  ipcMain.handle("update:info", () => ({
+    currentVersion: app.getVersion(),
+    releaseUrl: getReleaseUrl(),
+    packaged: app.isPackaged,
+  }));
+  ipcMain.handle("update:check", async () => {
+    const s = await checkForUpdates({ manual: true });
+    refreshTrayMenu();
+    return s;
+  });
+  ipcMain.handle("update:restartNow", () => {
+    const res = restartToUpdate();
+    refreshTrayMenu();
+    return { ...res, status: getUpdateStatus() };
+  });
+  ipcMain.handle("update:snooze", () => {
+    const s = snoozeUpdate();
+    refreshTrayMenu();
+    return s;
   });
 
   ipcMain.handle("overlay:getState", () => ({ isHotkeyActive: isHotkeyActive() }));
@@ -344,9 +382,27 @@ app.whenReady().then(async () => {
       app.quit();
     },
     isHotkeyActive,
+    getUpdateStatus,
+    onCheckUpdates: () => {
+      void checkForUpdates({ manual: true }).then(() => refreshTrayMenu());
+    },
+    onRestartForUpdate: () => {
+      const res = restartToUpdate();
+      refreshTrayMenu();
+      if (res.deferred) showSettingsWindow();
+    },
   });
 
   setupIpc();
+
+  // Auto-update: controllo silenzioso in background, notifica discreta solo
+  // quando l'update è pronto, e mai un riavvio mentre si sta dettando.
+  onUpdateStatus((s) => {
+    refreshTrayMenu();
+    mainWindow?.webContents.send("update:status", s);
+    getOnboardingWindow()?.webContents.send("update:status", s);
+  });
+  void initUpdater({ isDictating: () => isRecording, openSettings: showSettingsWindow });
 
   const onboardingDone = settings.onboarding_completed;
   if (!onboardingDone) {
@@ -368,6 +424,7 @@ app.on("second-instance", () => {
 app.on("before-quit", () => {
   quitting = true;
   (global as unknown as { __voiceflowQuitting?: boolean }).__voiceflowQuitting = true;
+  stopUpdater();
   stopHotkey();
   tray?.destroy();
 });

@@ -41,7 +41,9 @@
     "warningsAsErrors": false
   },
   "publish": {
-    "provider": "generic",
-    "url": ""
+    "provider": "github",
+    "owner": "gabrieleforestieri0912-lab",
+    "repo": "Voiceflow",
+    "releaseType": "release"
   }
 }

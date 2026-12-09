@@ -16,6 +16,7 @@
  */
 
 import { app } from "electron";
+import type { ModeId } from "../modes";
 
 export type AppSettings = {
   hotkey: string;
@@ -23,10 +24,14 @@ export type AppSettings = {
   autoLaunch: boolean;
   launchMinimized: boolean;
   language: string; // "auto" | "it" | "en"
+  mode: ModeId; // modalità di scrittura applicata prima di incollare
   supabaseUrl: string | null;
   transcribeFunctionUrl: string | null;
   onboarding_completed: boolean;
   onboarding_completed_at: string | null;
+  // Auto-update (Giorno 6): on/off del check periodico + snooze "Più tardi".
+  autoUpdate: boolean;
+  updateSnoozedUntil: string | null;
 };
 
 const DEFAULTS: AppSettings = {
@@ -35,10 +40,13 @@ const DEFAULTS: AppSettings = {
   autoLaunch: false,
   launchMinimized: false,
   language: "auto",
+  mode: "pulito",
   supabaseUrl: null,
   transcribeFunctionUrl: null,
   onboarding_completed: false,
   onboarding_completed_at: null,
+  autoUpdate: true,
+  updateSnoozedUntil: null,
 };
 
 type StoreLike = {

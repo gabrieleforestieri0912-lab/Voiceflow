@@ -75,6 +75,17 @@ window.voiceflow = {
     if (ch === "settings:get") return Promise.resolve(Object.assign({}, settings));
     if (ch === "settings:set") { settings[a[1]] = a[2]; return Promise.resolve(Object.assign({}, settings)); }
     if (ch === "app:getVersion") return Promise.resolve("0.1.0");
+    if (ch === "update:getStatus") return Promise.resolve({ state: "idle", currentVersion: "0.1.0", autoCheck: true });
+    if (ch === "update:info") return Promise.resolve({ currentVersion: "0.1.0", releaseUrl: "https://example.invalid/releases", packaged: false });
+    // Giorno 3: la trascrizione passa dal main via IPC. Il mock non ha un main,
+    // quindi inoltra al server /transcribe locale come fa il processo main reale.
+    if (ch === "transcription:transcribe") {
+      var payload = a[1] || {};
+      return fetch("http://127.0.0.1:8799", { method: "POST", body: payload.audioBase64 || "" })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { return { ok: true, text: j.text }; })
+        .catch(function (e) { return { ok: false, error: "mock transcribe: " + (e && e.message) }; });
+    }
     if (ch === "input:injectText") { window.__smoke.injected.push(a[1]); return Promise.resolve({ ok: true }); }
     return Promise.resolve(null);
   }

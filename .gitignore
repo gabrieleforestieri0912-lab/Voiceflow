@@ -5,6 +5,8 @@ node_modules/
 dist/
 dist-electron/
 release/
+# Build di QA (harness auto-update: build --dir + release fittizia locale)
+release-qa/
 out/
 
 # Electron / logs

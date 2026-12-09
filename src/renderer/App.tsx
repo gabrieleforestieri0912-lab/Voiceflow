@@ -1,7 +1,9 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { createCapture, listAudioInputs } from "../services/audio/capture";
 import { transcribeAudio } from "../services/transcription/client";
+import { MODES, applyMode, type ModeId } from "../services/modes";
 import type { AppSettings } from "../services/storage/settings";
+import { UpdateSection } from "./UpdateSection";
 
 type Status = "idle" | "recording" | "processing" | "error";
 
@@ -79,8 +81,9 @@ export default function App() {
           setError(res.error);
           return;
         }
-        setLastText(res.text);
-        const inj = (await window.voiceflow.invoke("input:injectText", res.text)) as { ok: boolean; error?: string };
+        const text = applyMode(res.text, s.mode ?? "pulito");
+        setLastText(text);
+        const inj = (await window.voiceflow.invoke("input:injectText", text)) as { ok: boolean; error?: string };
         if (!inj.ok) {
           setStatus("error");
           setError(inj.error ?? "Iniezione fallita — testo copiato in clipboard, incolla con Ctrl+V.");
@@ -278,6 +281,24 @@ export default function App() {
             </select>
           </label>
 
+          <label className="block">
+            <span className="text-sm font-medium text-zinc-200">Modalità di scrittura</span>
+            <select
+              value={settings.mode ?? "pulito"}
+              onChange={(e) => updateSetting("mode", e.target.value as ModeId)}
+              className="mt-1 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
+            >
+              {MODES.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-xs text-zinc-500">
+              {MODES.find((m) => m.id === (settings.mode ?? "pulito"))?.desc} Puoi dettare &laquo;virgola&raquo;, &laquo;punto&raquo;, &laquo;a capo&raquo;.
+            </span>
+          </label>
+
           <label className="flex items-center justify-between gap-4 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3">
             <span className="text-sm font-medium text-zinc-200">Avvio automatico all&apos;accesso</span>
             <input
@@ -372,6 +393,8 @@ export default function App() {
             </div>
           </div>
         </section>
+
+        <UpdateSection />
 
         <footer className="mt-6 text-xs text-zinc-500">
           <p>

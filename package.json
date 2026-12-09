@@ -18,7 +18,8 @@
     "smoke:preload": "electron test/preload-smoke.mjs",
     "smoke:main": "tsc src/services/storage/settings.ts src/services/input-injection/inject.ts src/main/hotkey.ts --outDir .smoke-build --module esnext --moduleResolution bundler --target es2022 --skipLibCheck && electron test/main-loop-smoke.mjs",
     "smoke:renderer": "npm run build:smoke && electron test/renderer-loop-smoke.mjs",
-    "smoke": "npm run smoke:preload && npm run smoke:main && npm run smoke:renderer"
+    "smoke": "npm run smoke:preload && npm run smoke:main && npm run smoke:renderer",
+    "test:update-e2e": "node scripts/update-e2e.mjs"
   },
   "dependencies": {
     "@nut-tree-fork/nut-js": "^4.2.6",

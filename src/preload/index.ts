@@ -31,6 +31,12 @@ const ALLOWED_INVOKE = new Set([
   "crash:getLogPath",
   "crash:getTail",
   "diagnostics:get",
+  // Auto-update (Giorno 6)
+  "update:getStatus",
+  "update:info",
+  "update:check",
+  "update:restartNow",
+  "update:snooze",
 ]);
 
 const ALLOWED_ON = new Set([
@@ -40,6 +46,7 @@ const ALLOWED_ON = new Set([
   "overlay:state",
   "onboarding:reset-ui",
   "onboarding:show",
+  "update:status",
 ]);
 
 const ALLOWED_SEND = new Set(["renderer:recording-state"]);
