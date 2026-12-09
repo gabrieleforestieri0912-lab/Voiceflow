@@ -10,6 +10,8 @@
  * Errori sempre strutturati { error, code? }, mai crash.
  */
 
+import { getSettings } from "../services/storage/settings.js";
+
 export type TranscribeResult = { text: string } | { error: string; code?: string };
 
 function getEnv(name: string): string | undefined {
@@ -74,6 +76,7 @@ export async function transcribeInMain(opts: {
     const form = new FormData();
     form.append("audio", blob, `voiceflow-${Date.now()}.${ext}`);
     if (opts.language && opts.language !== "auto") form.append("language", opts.language);
+    form.append("model", getSettings().model);
     if (opts.vocabulary && opts.vocabulary.length > 0) {
       form.append("vocabulary", JSON.stringify(opts.vocabulary.slice(0, 50)));
     }

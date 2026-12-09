@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
 
-export type Page = "home" | "dettatura" | "vocabolario" | "storico" | "generali" | "scorciatoie" | "aggiornamenti";
+export type Page = "home" | "dettatura" | "riunioni" | "modelli" | "suoni" | "vocabolario" | "storico" | "generali" | "scorciatoie" | "aggiornamenti";
 
 // Icone a tratto 24×24 (currentColor), una per pagina.
 const ICONS: Record<Page, string> = {
   home: "M4 10.5 12 4l8 6.5V20h-5v-5.5H9V20H4z",
   dettatura: "M12 3.5a3 3 0 0 0-3 3V12a3 3 0 0 0 6 0V6.5a3 3 0 0 0-3-3ZM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5",
+  riunioni: "M4 6.5h16v13H4zM4 10.5h16M8.5 4v4M15.5 4v4",
+  modelli: "M12 3.5 19.5 7.75v8.5L12 20.5l-7.5-4.25v-8.5zM4.5 7.75 12 12l7.5-4.25M12 12v8.5",
+  suoni: "M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11",
   vocabolario: "M5 4.5h11.5a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2zM5 17.5a2 2 0 0 1 2-2h11.5M9 8.5h6",
   storico: "M12 7.5V12l3 2M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0Z",
   generali: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
@@ -16,9 +19,12 @@ const ICONS: Record<Page, string> = {
 export const NAV: { id: Page; label: string }[] = [
   { id: "home", label: "Home" },
   { id: "dettatura", label: "Dettatura" },
+  { id: "riunioni", label: "Riunioni" },
+  { id: "modelli", label: "Modelli" },
   { id: "vocabolario", label: "Vocabolario" },
   { id: "storico", label: "Storico" },
   { id: "scorciatoie", label: "Scorciatoie" },
+  { id: "suoni", label: "Suoni" },
   { id: "generali", label: "Generali" },
   { id: "aggiornamenti", label: "Aggiornamenti" },
 ];

@@ -2,7 +2,7 @@ import { app, BrowserWindow, Tray, ipcMain, shell, session, Notification } from 
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import os from "node:os";
-import { initStorage, getSettings, setSetting } from "../services/storage/settings.js";
+import { initStorage, getSettings, setSetting, TRANSCRIBE_MODELS } from "../services/storage/settings.js";
 import { registerHotkey, unregisterHotkey, stopHotkey, isHotkeyActive, testHook, parseHotkey } from "./hotkey.js";
 import { createTray, refreshTrayMenu, setTrayState } from "./tray.js";
 import {
@@ -141,6 +141,7 @@ function setupIpc() {
   ipcMain.handle("settings:set", async (_e, key: string, value: unknown) => {
     // Una scorciatoia non valida non viene salvata: resta quella di prima.
     if (key === "hotkey" && (typeof value !== "string" || !parseHotkey(value))) return getSettings();
+    if (key === "model" && !TRANSCRIBE_MODELS.includes(value as never)) return getSettings();
     setSetting(key as never, value as never);
     if (key === "hotkey" && typeof value === "string") {
       unregisterHotkey();

@@ -7,7 +7,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const OPENAI_URL = "https://api.openai.com/v1/audio/transcriptions";
-const MODEL = "whisper-1";
+const MODELS = new Set(["whisper-1", "gpt-4o-mini-transcribe", "gpt-4o-transcribe"]);
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_SECONDS = 60;
 
@@ -76,7 +76,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const upstream = new FormData();
   upstream.append("file", audio, audio.name || "audio.webm");
-  upstream.append("model", MODEL);
+  const modelRaw = form.get("model");
+  upstream.append("model", typeof modelRaw === "string" && MODELS.has(modelRaw) ? modelRaw : "whisper-1");
   if (language) upstream.append("language", language);
   upstream.append("response_format", "json");
   if (vocabulary && vocabulary.length > 0) upstream.append("prompt", `Vocabulary: ${vocabulary.join(", ")}`);

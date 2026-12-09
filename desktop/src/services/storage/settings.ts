@@ -38,7 +38,14 @@ export type AppSettings = {
   // Storico locale delle dettature (solo su questo PC, ultime 100).
   history: { text: string; at: string }[];
   saveHistory: boolean;
+  sounds: boolean; // suono breve a inizio/fine dettatura
+  model: TranscribeModel;
+  // Riunioni trascritte (solo su questo PC, ultime 50).
+  meetings: { at: string; durationSec: number; text: string }[];
 };
+
+export const TRANSCRIBE_MODELS = ["whisper-1", "gpt-4o-mini-transcribe", "gpt-4o-transcribe"] as const;
+export type TranscribeModel = (typeof TRANSCRIBE_MODELS)[number];
 
 const DEFAULTS: AppSettings = {
   hotkey: "Ctrl+Space",
@@ -57,6 +64,9 @@ const DEFAULTS: AppSettings = {
   vocabulary: [],
   history: [],
   saveHistory: true,
+  sounds: true,
+  model: "whisper-1",
+  meetings: [],
 };
 
 type StoreLike = {

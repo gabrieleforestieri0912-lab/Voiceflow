@@ -32,7 +32,7 @@
   ],
   "win": {
     "target": [{ "target": "nsis", "arch": ["x64"] }],
-    "artifactName": "${productName}_${version}.${ext}",
+    "artifactName": "VoiceFlow-Setup.${ext}",
     "verifyUpdateCodeSignature": false
   },
   "nsis": {

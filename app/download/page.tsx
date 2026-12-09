@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
   title: "Scarica VoiceFlow per Windows",
   description:
-    "Download di VoiceFlow per Windows 10/11 64-bit. Push-to-talk globale, trascrizione cloud via proxy, nessuna chiave nel client.",
+    "Scarica VoiceFlow per Windows 10/11 64-bit: detta in qualsiasi app con una scorciatoia.",
 };
+
+const RELEASES_URL = "https://github.com/gabrieleforestieri0912-lab/Voiceflow/releases";
+const INSTALLER_URL = `${RELEASES_URL}/latest/download/VoiceFlow-Setup.exe`;
 
 const REQUIREMENTS = [
   "Windows 10 o 11, 64-bit",
@@ -33,25 +35,24 @@ export default function DownloadPage() {
       </header>
 
       <main className="mx-auto max-w-3xl px-6 py-16">
-        <p className="inline-flex rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1 text-xs font-medium uppercase tracking-widest text-zinc-400">
-          v0 · shell
-        </p>
-        <h1 className="mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl">Scarica per Windows</h1>
+        <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">Scarica per Windows</h1>
         <p className="mt-3 text-base leading-7 text-zinc-400">
-          L&apos;installer NSIS non è ancora pubblicato: questo è lo <strong className="font-semibold text-zinc-200">scaffolding
-          v0</strong> del Giorno 1. La build di produzione arriverà dopo il Giorno 6 (firma del codice inclusa).
+          Installa VoiceFlow, tieni premuto Ctrl+Spazio in qualsiasi app e parla: il testo viene incollato dove stai scrivendo.
+          Gli aggiornamenti arrivano da soli.
         </p>
 
         <div className="mt-8 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6">
-          <div className="flex flex-wrap items-center gap-3">
-            <Button type="button" disabled aria-disabled="true">
-              Scarica per Windows — prossimamente
-            </Button>
-            <span className="text-xs text-zinc-500">Installer firmato in arrivo · Fase 2 della roadmap</span>
-          </div>
+          <a
+            href={INSTALLER_URL}
+            className="inline-flex rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-zinc-200"
+          >
+            Scarica VoiceFlow per Windows
+          </a>
           <p className="mt-4 text-sm leading-6 text-zinc-400">
-            In alternativa, per ora puoi avviare l&apos;app dagli sorgenti:{" "}
-            <code className="rounded bg-zinc-950 px-1.5 py-0.5 font-mono text-xs text-zinc-200">cd app-desktop &amp;&amp; npm run dev</code>.
+            L&apos;installer non è ancora firmato: Windows può mostrare &laquo;Windows ha protetto il PC&raquo;. Clicca{" "}
+            <strong className="font-semibold text-zinc-200">Ulteriori informazioni</strong> e poi{" "}
+            <strong className="font-semibold text-zinc-200">Esegui comunque</strong>.{" "}
+            <a href={RELEASES_URL} className="underline underline-offset-2 hover:text-zinc-200">Tutte le versioni</a>
           </p>
         </div>
 

@@ -5,6 +5,8 @@ import { MODES, applyMode, type ModeId } from "../services/modes";
 import type { AppSettings } from "../services/storage/settings";
 import { UpdateSection } from "./UpdateSection";
 import { VocabularySection, HistorySection } from "./Library";
+import { MeetingsSection } from "./Meetings";
+import { playCue } from "./sounds";
 import { NAV, Icon, Panel, Row, Keycaps, Toggle, selectCls, buttonCls, type Page } from "./ui";
 
 type Status = "idle" | "recording" | "processing" | "error";
@@ -107,6 +109,7 @@ export default function App() {
 
       const handle = session.handle;
       stopMeterRef.current?.();
+      if (settings?.sounds !== false) playCue("stop");
       setStatus("processing");
       window.voiceflow.send("renderer:recording-state", "processing");
       try {
@@ -173,6 +176,7 @@ export default function App() {
             return;
           }
           session.handle = handle;
+          if (s.sounds !== false) playCue("start");
           stopMeterRef.current = startLevelMeter(handle.getStream(), setLevel);
           if (session.stopRequested) await finishSession(session);
         } catch (e) {
@@ -203,6 +207,7 @@ export default function App() {
         session.finished = true;
         session.handle?.dispose();
         sessionRef.current = null;
+        if (settings?.sounds !== false) playCue("cancel");
       }
       setStatus("idle");
       window.voiceflow.send("renderer:recording-state", "idle");
@@ -333,6 +338,58 @@ export default function App() {
                 </option>
               ))}
             </select>
+          </Row>
+        </Panel>
+      ),
+    },
+    riunioni: {
+      title: "Riunioni",
+      intro: "Registra una riunione o una lezione e ritrova il testo qui.",
+      body: <MeetingsSection settings={settings} onSave={(m) => updateSetting("meetings", m)} />,
+    },
+    modelli: {
+      title: "Modelli",
+      intro: "Il modello che trasforma la tua voce in testo. Gira nel cloud: l'audio non viene salvato.",
+      body: (
+        <div role="radiogroup" aria-label="Modello di trascrizione" className="divide-y divide-white/[0.06] overflow-hidden rounded-xl bg-zinc-800/70">
+          {MODELS_INFO.map((m) => {
+            const on = (settings.model ?? "whisper-1") === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => updateSetting("model", m.id)}
+                className="flex w-full items-center gap-4 px-4 py-3.5 text-left hover:bg-white/[0.03] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-zinc-300"
+              >
+                <span className={["grid h-4 w-4 shrink-0 place-items-center rounded-full border", on ? "border-zinc-100" : "border-zinc-500"].join(" ")}>
+                  {on ? <span className="h-2 w-2 rounded-full bg-zinc-100" /> : null}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[14px] text-zinc-100">{m.name}</span>
+                  <span className="mt-0.5 block text-[13px] leading-5 text-zinc-400">{m.desc}</span>
+                </span>
+                <span className="shrink-0 text-[12px] text-zinc-400">{m.tag}</span>
+              </button>
+            );
+          })}
+        </div>
+      ),
+    },
+    suoni: {
+      title: "Suoni",
+      body: (
+        <Panel>
+          <Row label="Suono a inizio e fine dettatura" hint="Due note brevi: salgono quando inizi a parlare, scendono quando VoiceFlow incolla.">
+            <Toggle label="Suono a inizio e fine dettatura" checked={settings.sounds ?? true} onChange={(v) => updateSetting("sounds", v)} />
+          </Row>
+          <Row label="Ascolta i suoni">
+            <div className="flex gap-2">
+              <button type="button" className={buttonCls} onClick={() => playCue("start")}>Inizio</button>
+              <button type="button" className={buttonCls} onClick={() => playCue("stop")}>Fine</button>
+              <button type="button" className={buttonCls} onClick={() => playCue("cancel")}>Annulla</button>
+            </div>
           </Row>
         </Panel>
       ),
@@ -518,6 +575,12 @@ export default function App() {
     </div>
   );
 }
+
+const MODELS_INFO = [
+  { id: "whisper-1", name: "Whisper", desc: "Il modello classico di OpenAI. Affidabile con accenti e rumore di fondo.", tag: "Predefinito" },
+  { id: "gpt-4o-mini-transcribe", name: "GPT-4o mini Transcribe", desc: "Più rapido a restituire il testo, buono per dettature brevi.", tag: "Veloce" },
+  { id: "gpt-4o-transcribe", name: "GPT-4o Transcribe", desc: "Il più preciso con nomi propri, termini tecnici e frasi lunghe.", tag: "Preciso" },
+] as const;
 
 function timeAgo(iso: string): string {
   const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
