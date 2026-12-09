@@ -60,7 +60,17 @@ export function VocabularySection({
   );
 }
 
-export function HistorySection({ entries, onClear }: { entries: AppSettings["history"]; onClear: () => void }) {
+export function HistorySection({
+  entries,
+  enabled,
+  onClear,
+  onToggle,
+}: {
+  entries: AppSettings["history"];
+  enabled: boolean;
+  onClear: () => void;
+  onToggle: (on: boolean) => void;
+}) {
   const [query, setQuery] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
   const shown = entries.filter((e) => e.text.toLowerCase().includes(query.trim().toLowerCase()));
@@ -75,7 +85,13 @@ export function HistorySection({ entries, onClear }: { entries: AppSettings["his
           </button>
         ) : null}
       </div>
-      <p className="text-xs leading-5 text-zinc-500">Le ultime 100 dettature, salvate solo su questo PC.</p>
+      <label className="flex items-center justify-between gap-4 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3">
+        <span className="text-sm text-zinc-200">
+          Salva le dettature
+          <span className="block text-xs text-zinc-500">Le ultime 100, solo su questo PC. Spento: non viene salvato più nulla.</span>
+        </span>
+        <input type="checkbox" checked={enabled} onChange={(e) => onToggle(e.target.checked)} className="h-4 w-4 accent-white" />
+      </label>
       {entries.length ? (
         <>
           <input aria-label="Cerca nello storico" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cerca…" className={`w-full ${input}`} />

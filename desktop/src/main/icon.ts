@@ -16,6 +16,8 @@ export function loadTrayIcon(file = "tray.png"): Electron.NativeImage {
   const candidates = [
     process.env.VITE_PUBLIC ? path.join(process.env.VITE_PUBLIC, file) : null,
     path.join(process.resourcesPath ?? "", file),
+    // In sviluppo le icone stanno ancora in desktop/resources.
+    process.env.APP_ROOT ? path.join(process.env.APP_ROOT, "resources", file) : null,
   ].filter((p): p is string => Boolean(p));
 
   for (const p of candidates) {

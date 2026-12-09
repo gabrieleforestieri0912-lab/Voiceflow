@@ -84,6 +84,35 @@ async function main() {
   check("hotkey: un solo up alla pressione key-up", ups === 1, { downs, ups, order });
   check("hotkey: ordine corretto down→up", order.join(",") === "down,up", order);
 
+  // scorciatoia personalizzata: parsing e combinazione reale Ctrl+Shift+F9
+  const p = hotkeyMod.parseHotkey;
+  check(
+    "hotkey: parsing combinazioni valide e non valide",
+    JSON.stringify(p("Ctrl+Shift+D")) === JSON.stringify({ mods: ["Ctrl", "Shift"], key: "D" }) &&
+      p("F8")?.key === "F8" && p("Win+space")?.key === "Space" &&
+      p("D") === null && p("Ctrl+Shift") === null && p("Ctrl+D+E") === null && p("Ctrl+Tab") === null,
+    { ok: p("Ctrl+Shift+D"), letterOnly: p("D") },
+  );
+  hotkeyMod.unregisterHotkey();
+  await hotkeyMod.registerHotkey("Ctrl+Shift+F9", () => { downs++; order.push("down"); }, () => { ups++; order.push("up"); });
+  await sleep(200);
+  await keyboard.pressKey(Key.LeftControl);
+  await keyboard.pressKey(Key.LeftShift);
+  await keyboard.pressKey(Key.F9);
+  await sleep(150);
+  await keyboard.releaseKey(Key.F9);
+  await sleep(60);
+  await keyboard.releaseKey(Key.LeftShift);
+  await keyboard.releaseKey(Key.LeftControl);
+  await sleep(400);
+  check("hotkey: Ctrl+Shift+F9 personalizzata → down e up", downs === 2 && ups === 2, { downs, ups, order });
+  await keyboard.pressKey(Key.LeftControl);
+  await keyboard.pressKey(Key.Space);
+  await keyboard.releaseKey(Key.Space);
+  await keyboard.releaseKey(Key.LeftControl);
+  await sleep(300);
+  check("hotkey: la vecchia Ctrl+Space non risponde più", downs === 2, { downs });
+
   // dopo lo stop, la hotkey non deve più rispondere
   hotkeyMod.stopHotkey();
   await sleep(150);
@@ -92,7 +121,7 @@ async function main() {
   await keyboard.releaseKey(Key.Space);
   await keyboard.releaseKey(Key.LeftControl);
   await sleep(300);
-  check("hotkey: stop() disattiva i callback", downs === 1 && ups === 1, { downs, ups, active: hotkeyMod.isHotkeyActive() });
+  check("hotkey: stop() disattiva i callback", downs === 2 && ups === 2, { downs, ups, active: hotkeyMod.isHotkeyActive() });
 
   // ------------------------------------------------------------ 3) iniezione
   const win = new BrowserWindow({ width: 420, height: 160, show: true, alwaysOnTop: true, title: "VoiceFlow smoke target" });

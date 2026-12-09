@@ -37,6 +37,7 @@ export type AppSettings = {
   vocabulary: { term: string; replace?: string }[];
   // Storico locale delle dettature (solo su questo PC, ultime 100).
   history: { text: string; at: string }[];
+  saveHistory: boolean;
 };
 
 const DEFAULTS: AppSettings = {
@@ -55,6 +56,7 @@ const DEFAULTS: AppSettings = {
   updateSnoozedUntil: null,
   vocabulary: [],
   history: [],
+  saveHistory: true,
 };
 
 type StoreLike = {

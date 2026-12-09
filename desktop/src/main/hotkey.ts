@@ -14,9 +14,8 @@ let upHandler: (() => void) | null = null;
 let cancelHandler: (() => void) | null = null;
 let hotkeyString = "Ctrl+Space";
 
-// Stato tasti per riconoscimento Ctrl+Space hold
-let ctrlDown = false;
-let spaceDown = false;
+// Tasti premuti in questo momento (keycode uiohook) e stato della combinazione.
+const pressed = new Set<number>();
 let isHotkeyHeld = false;
 
 // Lazy import per non rompere il cargimento se il nativo non è installato
@@ -43,30 +42,28 @@ async function ensureHook() {
   }
 }
 
-function parseHotkey(hotkey: string) {
-  const parts = hotkey.split("+").map((p) => p.trim().toLowerCase());
-  return {
-    ctrl: parts.includes("ctrl") || parts.includes("control"),
-    alt: parts.includes("alt"),
-    shift: parts.includes("shift"),
-    meta: parts.includes("meta") || parts.includes("win") || parts.includes("cmd"),
-    space: parts.includes("space"),
-  };
-}
+const MODIFIERS: Record<string, "Ctrl" | "Alt" | "Shift" | "Meta"> = {
+  ctrl: "Ctrl", control: "Ctrl", alt: "Alt", shift: "Shift", meta: "Meta", win: "Meta", cmd: "Meta",
+};
 
-function keyIsCtrl(keycode: number): boolean {
-  if (!UiohookKeyRef) return false;
-  return (
-    keycode === UiohookKeyRef.Ctrl ||
-    keycode === UiohookKeyRef.CtrlRight ||
-    (UiohookKeyRef as unknown as Record<string, number>)["LCtrl"] === keycode ||
-    (UiohookKeyRef as unknown as Record<string, number>)["RCtrl"] === keycode
-  );
-}
-
-function keyIsSpace(keycode: number): boolean {
-  if (!UiohookKeyRef) return false;
-  return keycode === UiohookKeyRef.Space;
+/**
+ * "Ctrl+Shift+D" → { mods: ["Ctrl","Shift"], key: "D" }. null se non valida.
+ * Tasto principale: lettera, cifra, F1–F24 o Space. Serve almeno un modificatore
+ * (tranne per i tasti F), altrimenti la dettatura partirebbe mentre scrivi.
+ */
+export function parseHotkey(hotkey: string): { mods: ("Ctrl" | "Alt" | "Shift" | "Meta")[]; key: string } | null {
+  const parts = hotkey.split("+").map((p) => p.trim()).filter(Boolean);
+  const mods = new Set<"Ctrl" | "Alt" | "Shift" | "Meta">();
+  let key: string | null = null;
+  for (const p of parts) {
+    const m = MODIFIERS[p.toLowerCase()];
+    if (m) mods.add(m);
+    else if (key) return null;
+    else key = /^space$/i.test(p) ? "Space" : p.toUpperCase();
+  }
+  if (!key || !/^([A-Z0-9]|F([1-9]|1\d|2[0-4])|SPACE)$/.test(key.toUpperCase())) return null;
+  if (!mods.size && !/^F\d+$/.test(key)) return null;
+  return { mods: [...mods], key };
 }
 
 export async function registerHotkey(
@@ -87,32 +84,29 @@ export async function registerHotkey(
     return false;
   }
 
-  const parsed = parseHotkey(hotkey);
-  if (!parsed.ctrl || !parsed.space) {
-    console.warn(`[voiceflow] hotkey "${hotkey}" non è Ctrl+Space — MVP usa comunque Ctrl+Space come fallback.`);
-  }
+  const parsed = parseHotkey(hotkey) ?? parseHotkey("Ctrl+Space")!;
+  if (!parseHotkey(hotkey)) console.warn(`[voiceflow] hotkey "${hotkey}" non valida: uso Ctrl+Space.`);
+  const K = UiohookKeyRef as unknown as Record<string, number>;
+  const mainKey = K[parsed.key];
+  // Ogni modificatore vale sia a sinistra sia a destra (Ctrl o CtrlRight).
+  const modDown = (m: string) => pressed.has(K[m]) || pressed.has(K[`${m}Right`]);
+  const comboDown = () => pressed.has(mainKey) && parsed.mods.every(modDown);
 
   const onKeydown = (e: { keycode: number }) => {
     // Esc annulla la dettatura in corso (l'hook non blocca il tasto: le altre app lo ricevono comunque).
     if (e.keycode === UiohookKeyRef?.Escape) cancelHandler?.();
-    if (keyIsCtrl(e.keycode)) ctrlDown = true;
-    if (keyIsSpace(e.keycode)) spaceDown = true;
-    if (ctrlDown && spaceDown && !isHotkeyHeld) {
+    pressed.add(e.keycode);
+    if (!isHotkeyHeld && comboDown()) {
       isHotkeyHeld = true;
       downHandler?.();
     }
   };
 
   const onKeyup = (e: { keycode: number }) => {
-    const wasHeld = isHotkeyHeld;
-    if (keyIsCtrl(e.keycode)) ctrlDown = false;
-    if (keyIsSpace(e.keycode)) spaceDown = false;
-    if (wasHeld && (!ctrlDown || !spaceDown)) {
+    pressed.delete(e.keycode);
+    if (isHotkeyHeld && !comboDown()) {
       isHotkeyHeld = false;
       upHandler?.();
-    }
-    if (!ctrlDown && !spaceDown && wasHeld) {
-      isHotkeyHeld = false;
     }
   };
 
@@ -146,8 +140,7 @@ export function unregisterHotkey(): void {
   if (!active || !uIOhookRef) {
     active = false;
     isHotkeyHeld = false;
-    ctrlDown = false;
-    spaceDown = false;
+    pressed.clear();
     return;
   }
   try {
@@ -158,8 +151,7 @@ export function unregisterHotkey(): void {
   }
   active = false;
   isHotkeyHeld = false;
-  ctrlDown = false;
-  spaceDown = false;
+  pressed.clear();
 }
 
 export function isHotkeyActive(): boolean {

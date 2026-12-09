@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import os from "node:os";
 import { initStorage, getSettings, setSetting } from "../services/storage/settings.js";
-import { registerHotkey, unregisterHotkey, stopHotkey, isHotkeyActive, testHook } from "./hotkey.js";
+import { registerHotkey, unregisterHotkey, stopHotkey, isHotkeyActive, testHook, parseHotkey } from "./hotkey.js";
 import { createTray, refreshTrayMenu, setTrayState } from "./tray.js";
 import {
   initUpdater,
@@ -138,6 +138,8 @@ function showOnboarding() {
 function setupIpc() {
   ipcMain.handle("settings:get", async () => getSettings());
   ipcMain.handle("settings:set", async (_e, key: string, value: unknown) => {
+    // Una scorciatoia non valida non viene salvata: resta quella di prima.
+    if (key === "hotkey" && (typeof value !== "string" || !parseHotkey(value))) return getSettings();
     setSetting(key as never, value as never);
     if (key === "hotkey" && typeof value === "string") {
       unregisterHotkey();
@@ -201,7 +203,7 @@ function setupIpc() {
     const { injectText } = await import("../services/input-injection/inject.js");
     const res = await injectText(text);
     if (res.ok) trackFirstDictation();
-    if (text.trim()) setSetting("history", [{ text, at: new Date().toISOString() }, ...getSettings().history].slice(0, 100));
+    if (text.trim() && getSettings().saveHistory) setSetting("history", [{ text, at: new Date().toISOString() }, ...getSettings().history].slice(0, 100));
     return res;
   });
 
@@ -396,7 +398,7 @@ app.whenReady().then(async () => {
       if (isHotkeyActive()) {
         unregisterHotkey();
       } else {
-        registerHotkey(hotkey, handleHotkeyDown, handleHotkeyUp, handleHotkeyCancel);
+        registerHotkey(getSettings().hotkey || "Ctrl+Space", handleHotkeyDown, handleHotkeyUp, handleHotkeyCancel);
       }
     },
     onQuit: () => {

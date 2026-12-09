@@ -40,7 +40,7 @@ Analisi del 09/12/2026 sull'app installata in `%LOCALAPPDATA%\superwhisper`. Le 
 - **Tono**: minimale. Niente colori di stato pieni: la registrazione è indicata solo dal puntino rosso sull'icona.
 
 ## Cosa manca a VoiceFlow, in ordine di valore
-I punti 1–4 sono stati implementati il 09/12/2026. Fanno eccezione le scorciatoie personalizzabili: resta solo `Ctrl+Space`.
+I punti 1–4 sono stati implementati il 09/12/2026, compresa la scorciatoia personalizzabile (modificatori più lettera, cifra, Spazio o tasto F).
 
 1. **Esc per annullare e modalità avvia/ferma** oltre al tieni premuto. Serve modificare solo `hotkey.ts`.
 2. **Icona nell'area di notifica con lo stato** (pronta / registra / elabora). `tray.setImage` esiste già in Electron.

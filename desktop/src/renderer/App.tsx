@@ -18,12 +18,20 @@ type Session = {
   finished: boolean;
 };
 
+// Tasto premuto nel campo scorciatoia → "Ctrl+Shift+D". null finché si tengono solo i modificatori.
+function comboFromEvent(e: React.KeyboardEvent): string | null {
+  const key = e.code === "Space" ? "Space" : /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : /^Digit\d$/.test(e.code) ? e.code.slice(5) : /^F\d+$/.test(e.code) ? e.code : null;
+  if (!key) return null;
+  return [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Win", key].filter(Boolean).join("+");
+}
+
 export default function App() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [status, setStatus] = useState<Status>("idle");
   const [lastText, setLastText] = useState<string>("");
   const [error, setError] = useState<string>("");
+  const [hotkeyError, setHotkeyError] = useState<string>("");
   const [version, setVersion] = useState<string>("");
   const sessionRef = useRef<Session | null>(null);
 
@@ -272,15 +280,24 @@ export default function App() {
           </label>
 
           <label className="block">
-            <span className="text-sm font-medium text-zinc-200">Hotkey (push-to-talk)</span>
+            <span className="text-sm font-medium text-zinc-200">Scorciatoia</span>
             <input
+              readOnly
               value={settings.hotkey}
-              onChange={(e) => updateSetting("hotkey", e.target.value)}
-              placeholder="Ctrl+Space"
-              className="mt-1 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-sm text-zinc-100"
+              aria-label="Scorciatoia: clicca e premi la combinazione"
+              onKeyDown={async (e) => {
+                const combo = comboFromEvent(e);
+                if (!combo) return;
+                e.preventDefault();
+                const updated = (await window.voiceflow.invoke("settings:set", "hotkey", combo)) as AppSettings;
+                setSettings(updated);
+                setHotkeyError(updated.hotkey === combo ? "" : `${combo} non è valida: usa Ctrl, Alt, Shift o Win più una lettera, un numero, Spazio o un tasto F.`);
+              }}
+              className="mt-1 w-full cursor-pointer rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-sm text-zinc-100 focus:border-zinc-500 focus:outline-none"
             />
+            {hotkeyError ? <span className="mt-1 block text-xs text-red-300">{hotkeyError}</span> : null}
             <span className="mt-1 block text-xs text-zinc-500">
-              Per ora è supportato solo Ctrl+Space. Durante la registrazione premi Esc per annullare.
+              Clicca il campo e premi la nuova combinazione (es. Ctrl+Shift+D). Durante la registrazione premi Esc per annullare.
             </span>
           </label>
 
@@ -427,7 +444,12 @@ export default function App() {
           onChange={(v) => updateSetting("vocabulary", v)}
         />
 
-        <HistorySection entries={settings.history ?? []} onClear={() => updateSetting("history", [])} />
+        <HistorySection
+          entries={settings.history ?? []}
+          enabled={settings.saveHistory ?? true}
+          onClear={() => updateSetting("history", [])}
+          onToggle={(on) => updateSetting("saveHistory", on)}
+        />
 
         <UpdateSection />
 

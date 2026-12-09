@@ -1,5 +1,6 @@
 import { Tray, Menu, app } from "electron";
 import { loadTrayIcon } from "./icon.js";
+import { getHotkey } from "./hotkey.js";
 import type { UpdateStatus } from "./updater.js";
 
 let trayRef: Tray | null = null;
@@ -17,7 +18,7 @@ export function createTray(opts: {
   onRestartForUpdate: () => void;
 }): Tray {
   const tray = new Tray(loadTrayIcon());
-  tray.setToolTip("VoiceFlow — tieni Ctrl+Spazio per dettare");
+  tray.setToolTip(`VoiceFlow — ${getHotkey()} per dettare`);
 
   const buildMenu = () => {
     const update = opts.getUpdateStatus();
@@ -80,7 +81,7 @@ export function setTrayState(state: string): void {
   if (!trayRef || trayRef.isDestroyed()) return;
   const s = TRAY_STATES[state];
   trayRef.setImage(loadTrayIcon(s?.file));
-  trayRef.setToolTip(s?.tip ?? "VoiceFlow — tieni Ctrl+Spazio per dettare");
+  trayRef.setToolTip(s?.tip ?? `VoiceFlow — ${getHotkey()} per dettare`);
 }
 
 /** Ricostruisce il menu (dopo un cambio di stato update o pausa/riprendi). */
