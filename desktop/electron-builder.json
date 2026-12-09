@@ -29,9 +29,8 @@
     "verifyUpdateCodeSignature": false
   },
   "nsis": {
-    "oneClick": false,
+    "oneClick": true,
     "perMachine": false,
-    "allowToChangeInstallationDirectory": true,
     "allowElevation": true,
     "deleteAppDataOnUninstall": false,
     "createDesktopShortcut": true,

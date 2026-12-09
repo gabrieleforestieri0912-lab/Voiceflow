@@ -111,6 +111,13 @@ function emit(patch: Partial<UpdateStatus>) {
 
 function log(...args: unknown[]) {
   console.log("[voiceflow:update]", ...args);
+  // Un'app GUI su Windows non ha stdout: durante il test e2e il log va anche su file.
+  const e2eLog = process.env.VOICEFLOW_UPDATE_E2E_LOG;
+  if (e2eLog) {
+    try {
+      fs.appendFileSync(e2eLog, `${JSON.stringify({ ts: new Date().toISOString(), log: args.map(String).join(" ") })}\n`, "utf8");
+    } catch {}
+  }
 }
 
 /** Carica electron-updater in modo lazy (CJS → interop default). */

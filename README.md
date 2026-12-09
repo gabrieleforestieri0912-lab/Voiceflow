@@ -110,7 +110,8 @@ Preview.
 - **Desktop** (`desktop/`): app Electron completa (storia unita dal repo desktop): loop
   hold→trascrivi→modalità→incolla con ripristino clipboard, tray, onboarding con permessi reali,
   auto-update da GitHub Releases, telemetria opt-in. `npm run smoke` OK (renderer 14/14, main 15/15,
-  preload). Restano aperti: apply dell'auto-update su VM pulita e firma del codice (vedi
+  preload), ciclo di auto-update 0.1.0 → 0.1.1 verificato con installazione reale. Resta aperta
+  la firma del codice (vedi
   `desktop/docs/auto-update.md` e `desktop/docs/code-signing.md`)
 - **Mobile** (`mobile/`): scaffolding Flutter completo (UI long-press + `TranscriptionService` verso
   `transcribe-audio`); `flutter analyze/test` da eseguire dopo installazione Flutter SDK (assente su

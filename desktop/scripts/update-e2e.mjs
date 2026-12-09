@@ -23,7 +23,7 @@
  */
 
 import { createServer } from "node:http";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -143,6 +143,8 @@ const child = spawn(appPath, [`--user-data-dir=${userDataDir}`], {
   },
   stdio: "ignore",
   windowsHide: false,
+  // Con --auto-restart l'app deve sopravvivere a questo script: chiude se stessa e lancia l'installer.
+  detached: autoRestart,
 });
 
 let exited = false;
@@ -180,7 +182,7 @@ async function readStatuses() {
           return null;
         }
       })
-      .filter(Boolean);
+      .filter((s) => s?.state); // le righe {log} dell'updater non sono stati
   } catch {
     return [];
   }
@@ -255,6 +257,31 @@ if (!failure && reached) {
     failure = `Versione scaricata inattesa: v${reached.pendingVersion} invece di v${expected}.`;
   } else {
     ok = true;
+  }
+}
+
+// --auto-restart: l'app chiama quitAndInstall 1,5 s dopo "ready". Verifica che l'installer
+// abbia davvero sostituito l'eseguibile (versione file = versione attesa).
+if (ok && autoRestart) {
+  const fileVersion = () => {
+    try {
+      return execFileSync("powershell", ["-NoProfile", "-Command", `(Get-Item '${appPath}').VersionInfo.ProductVersion`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    } catch {
+      return ""; // eseguibile in sostituzione durante l'installazione
+    }
+  };
+  let installed = "";
+  const until = Date.now() + 120_000;
+  while (Date.now() < until && !installed.startsWith(expected)) {
+    await sleep(2000);
+    installed = fileVersion();
+  }
+  if (installed.startsWith(expected)) {
+    console.log(`
+Installazione applicata: ${appPath} ora è v${installed}.`);
+  } else {
+    ok = false;
+    failure = `Aggiornamento scaricato ma non applicato: l'eseguibile è ancora v${installed || "?"} dopo 120 s.`;
   }
 }
 

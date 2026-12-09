@@ -63,9 +63,15 @@ Cosa fa l'harness: avvia un server HTTP statico sulla cartella del feed, scrive 
 
 - ✅ `idle → checking → available → downloading → ready` in ~4,5 s, due volte: con build packaged e con l'app installata da NSIS.
 - ✅ Integrità verificata: lo SHA-512 del pacchetto in `%LOCALAPPDATA%\voiceflow-desktop-updater\pending\VoiceFlow_0.1.1.exe` coincide con `latest.yml` (electron-updater lo verifica da solo prima di dichiarare `ready`). L'installer viene poi copiato come `installer.exe` nella cache, cioè la catena di staging funziona.
-- ❌ **L'apply non è stato verificato**: l'installer staged, lanciato con gli stessi argomenti di electron-updater (`--updated --force-run /S`), esce senza applicare nulla; anche `/S` da solo (o con `/D=`) non installa. La chiave di uninstall per-utente non ha `InstallLocation`, quindi il percorso `--updated` non ha una directory di destinazione da leggere.
+- ✅ **Apply verificato (09/12/2026)** dopo il passaggio a NSIS `oneClick: true` (installazione per utente in `%LOCALAPPDATA%\Programs\voiceflow-desktop`, senza scelta della cartella): 0.1.0 installata → l'app scarica la 0.1.1 → `quitAndInstall(true, true)` → installer `--updated /S --force-run` → registro e `VoiceFlow.exe` passano a 0.1.1 e l'app riparte da sola. Ciclo automatico in ~36 s con:
 
-**Da fare prima di considerarlo chiuso:** riprodurre su VM Windows pulita con build firmata. Se il problema persiste, le strade sono (a) passare a NSIS `oneClick: true` per il percorso di update, (b) garantire che l'installer scriva/legga correttamente `InstallLocation` (config `allowToChangeInstallationDirectory`), (c) valutare un provider con manifest proprio se NSIS resta ostico. Va anche verificato che l'installazione parta da una release davvero pubblicata (con `latest.yml` caricato su GitHub Releases), non da un feed locale.
+  ```bash
+  npm run test:update-e2e -- --feed release/0.1.1 --app "$LOCALAPPDATA/Programs/voiceflow-desktop/VoiceFlow.exe" --expect 0.1.1 --auto-restart
+  ```
+
+  Il vecchio fallimento aveva due cause: l'installer assistito (`oneClick: false`) non si installava con `/S`, e l'harness terminava appena vedeva `ready`, chiudendo l'app prima che lanciasse l'installer. Ora l'app è avviata `detached` e l'harness aspetta che l'eseguibile installato abbia la versione attesa. Attenzione: `installer.exe` nella cache dell'updater è la copia dell'installer **corrente** (serve per i download differenziali), non l'aggiornamento: quello è in `pending\`.
+
+**Ancora aperto:** prova da una release davvero pubblicata su GitHub Releases (con `latest.yml` caricato) e build firmata.
 
 ## Note di sicurezza
 
