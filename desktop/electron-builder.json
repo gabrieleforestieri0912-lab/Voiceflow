@@ -22,7 +22,10 @@
     "!release/**",
     "!src/**"
   ],
-  "extraResources": [],
+  "extraResources": [
+    { "from": "resources/tray.png", "to": "tray.png" },
+    { "from": "resources/tray@2x.png", "to": "tray@2x.png" }
+  ],
   "win": {
     "target": [{ "target": "nsis", "arch": ["x64"] }],
     "artifactName": "${productName}_${version}.${ext}",
