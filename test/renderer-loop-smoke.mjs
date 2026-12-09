@@ -22,6 +22,8 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, "..", "dist");
 const TRANSCRIBE_TEXT = "ciao dal mock";
+// Il renderer applica la modalità di default "pulito" prima di incollare (src/services/modes.ts).
+const INJECTED_TEXT = "Ciao dal mock.";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
@@ -184,7 +186,7 @@ async function main() {
   await js('__smoke.emit("hotkey:up")');
   await waitFor("window.__smoke.state().injected.length > 0", 10000);
   const a = await state();
-  check("A. trascrizione → iniezione del testo", a.injected[0] === TRANSCRIBE_TEXT, a.injected);
+  check("A. trascrizione → iniezione del testo", a.injected[0] === INJECTED_TEXT, a.injected);
   check("A. stream rilasciato e recorder chiuso", a.activeRecorders === 0 && a.trackStops === a.micCalls, {
     activeRecorders: a.activeRecorders,
     micCalls: a.micCalls,
@@ -210,7 +212,7 @@ async function main() {
   await js('__smoke.emit("hotkey:up")');
   await waitFor("window.__smoke.state().injected.length > 0", 10000);
   const b2 = await state();
-  check("B. dopo un tap rapido il ciclo successivo funziona", b2.injected[0] === TRANSCRIBE_TEXT, b2.injected);
+  check("B. dopo un tap rapido il ciclo successivo funziona", b2.injected[0] === INJECTED_TEXT, b2.injected);
 
   // ---- Scenario C: 20 cicli (test processi/stream orfani)
   await js("__smoke.reset(); __smoke.delays.gum = 60");
