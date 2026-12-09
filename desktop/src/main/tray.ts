@@ -1,35 +1,81 @@
-import { Tray, Menu, app, nativeImage } from "electron";
+import { Tray, Menu, app } from "electron";
+import { loadTrayIcon } from "./icon.js";
+import type { UpdateStatus } from "./updater.js";
 
-let tray: Tray | null = null;
+let trayRef: Tray | null = null;
+let buildRef: (() => Menu) | null = null;
 
-// PNG 1px fallback così il tray è sempre visibile anche senza asset.
-const FALLBACK_ICON = nativeImage.createFromDataURL(
-  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAEElEQVQ4jWNgGAWjYBSMglEAAAwAAH6Rq7/5AAAAAElFTkSuQmCC"
-);
+export function createTray(opts: {
+  onShowSettings: () => void;
+  onShowOnboarding: () => void;
+  onToggleHotkey: () => void;
+  onQuit: () => void;
+  isHotkeyActive: () => boolean;
+  /** Stato auto-update: mostra "Riavvia per aggiornare" solo quando è pronto. */
+  getUpdateStatus: () => UpdateStatus;
+  onCheckUpdates: () => void;
+  onRestartForUpdate: () => void;
+}): Tray {
+  const tray = new Tray(loadTrayIcon());
+  tray.setToolTip("VoiceFlow — tieni Ctrl+Spazio per dettare");
 
-export interface TrayCallbacks {
-  onOpenSettings: () => void;
-  onOpenOnboarding: () => void;
-}
-
-export function createTray(cb: TrayCallbacks) {
-  if (tray) return tray;
-  tray = new Tray(FALLBACK_ICON);
-  tray.setToolTip("VoiceFlow — dettatura vocale");
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: "Impostazioni…", click: cb.onOpenSettings },
-      { label: "Rifai tutorial", click: cb.onOpenOnboarding },
+  const buildMenu = () => {
+    const update = opts.getUpdateStatus();
+    const items: Electron.MenuItemConstructorOptions[] = [
+      { label: "VoiceFlow", enabled: false },
       { type: "separator" },
-      { label: `Versione ${app.getVersion()}`, enabled: false },
-      { label: "Esci", click: () => app.quit() },
-    ])
-  );
-  tray.on("click", () => cb.onOpenSettings());
+      { label: "Impostazioni…", click: opts.onShowSettings },
+      { label: "Rifai tutorial", click: opts.onShowOnboarding },
+      {
+        label: opts.isHotkeyActive() ? "Pausa dettatura" : "Riprendi dettatura",
+        click: () => {
+          opts.onToggleHotkey();
+          refreshTrayMenu();
+        },
+      },
+      { type: "separator" },
+    ];
+
+    if (update.state === "ready") {
+      items.push({
+        label: `Riavvia per aggiornare a v${update.pendingVersion ?? ""}`.trim(),
+        click: opts.onRestartForUpdate,
+      });
+    } else if (update.state === "downloading") {
+      items.push({ label: `Aggiornamento in download… ${update.percent ?? 0}%`, enabled: false });
+    } else if (update.state === "available") {
+      items.push({ label: `Aggiornamento v${update.pendingVersion ?? ""} in download…`.trim(), enabled: false });
+    } else if (update.state === "disabled") {
+      items.push({ label: "Aggiornamenti automatici disattivati", enabled: false });
+    }
+
+    items.push({
+      label: update.state === "checking" ? "Controllo aggiornamenti…" : "Controlla aggiornamenti",
+      enabled: update.state !== "checking",
+      click: opts.onCheckUpdates,
+    });
+    items.push({ type: "separator" });
+    items.push({ label: `v${app.getVersion()}`, enabled: false });
+    items.push({ label: "Esci", click: opts.onQuit });
+
+    return Menu.buildFromTemplate(items);
+  };
+
+  buildRef = buildMenu;
+  trayRef = tray;
+  tray.setContextMenu(buildMenu());
+  tray.on("click", () => opts.onShowSettings());
+  tray.on("double-click", () => opts.onShowSettings());
+
   return tray;
 }
 
-export function destroyTray() {
-  tray?.destroy();
-  tray = null;
+/** Ricostruisce il menu (dopo un cambio di stato update o pausa/riprendi). */
+export function refreshTrayMenu(): void {
+  if (!trayRef || !buildRef) return;
+  try {
+    trayRef.setContextMenu(buildRef());
+  } catch {
+    // tray già distrutto (quit in corso)
+  }
 }

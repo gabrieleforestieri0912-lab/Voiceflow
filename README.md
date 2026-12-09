@@ -105,8 +105,13 @@ Preview.
   con toggle (`darkMode: "class"`), pagine `/download` e `/desktop`, newsletter `newsletter_signups`
   (migration RLS insert-only). Design tokens correnti in `app/globals.css` (accento giallo `#FFD60A`,
   palette sezioni verde/blu/rosso) + `tailwind.config.ts`
-- **Desktop** (`desktop/`): scaffolding Electron verificato il 2026-10-13 — `typecheck` e `build` OK
-  (`dist-electron/` + `dist/renderer/`); loop hold→trascrivi→incolla da completare su Windows reale
+- **Web app** (`/app`): dettatura nel browser con modalità di scrittura (`lib/modes.ts`, `npm test`),
+  vocabolario e cronologia locali; installabile su telefono e PC (`app/manifest.ts`)
+- **Desktop** (`desktop/`): app Electron completa (storia unita dal repo desktop): loop
+  hold→trascrivi→modalità→incolla con ripristino clipboard, tray, onboarding con permessi reali,
+  auto-update da GitHub Releases, telemetria opt-in. `npm run smoke` OK (renderer 14/14, main 15/15,
+  preload). Restano aperti: apply dell'auto-update su VM pulita e firma del codice (vedi
+  `desktop/docs/auto-update.md` e `desktop/docs/code-signing.md`)
 - **Mobile** (`mobile/`): scaffolding Flutter completo (UI long-press + `TranscriptionService` verso
   `transcribe-audio`); `flutter analyze/test` da eseguire dopo installazione Flutter SDK (assente su
   questa macchina)

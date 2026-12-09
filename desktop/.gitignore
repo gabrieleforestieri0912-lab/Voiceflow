@@ -1,7 +1,49 @@
+# Dependencies
 node_modules/
+
+# Build outputs
 dist/
 dist-electron/
 release/
+# Build di QA (harness auto-update: build --dir + release fittizia locale)
+release-qa/
+out/
+
+# Electron / logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Env & secrets
+# NB: .env.smoke è voluto nel repo (contiene solo l'URL localhost del mock nei test)
 .env
 .env.local
-*.log
+.env.*.local
+
+# Smoke test (moduli compilati a runtime)
+.smoke-build/
+
+# OS
+.DS_Store
+Thumbs.db
+*.swp
+
+# Editor
+.vscode/
+.idea/
+*.code-workspace
+
+# TypeScript
+*.tsbuildinfo
+
+# Certificati code signing — MAI committare pfx reali
+*.pfx
+*.p12
+voiceflow-dev.pfx
+
+# Dati utente locali
+user-data/
+*.db
+*.sqlite
+*.sqlite3

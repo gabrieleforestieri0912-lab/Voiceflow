@@ -2,31 +2,44 @@
   "name": "voiceflow-desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "VoiceFlow Desktop — dettatura vocale push-to-talk per Windows (Electron + TypeScript)",
+  "description": "VoiceFlow — dettatura vocale istantanea per Windows (push-to-talk ovunque)",
+  "author": "StackUp",
+  "license": "MIT",
   "type": "module",
   "main": "dist-electron/main/index.js",
   "scripts": {
-    "dev": "electron-vite dev",
-    "build": "electron-vite build",
-    "preview": "electron-vite preview",
+    "dev": "vite",
+    "build": "vite build && electron-builder",
+    "build:win": "vite build && electron-builder --win --x64",
+    "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "dist": "npm run build && electron-builder --win nsis",
-    "postinstall": "electron-builder install-app-deps || true"
+    "lint": "eslint . --ext .ts,.tsx",
+    "build:smoke": "vite build --mode smoke",
+    "smoke:preload": "electron test/preload-smoke.mjs",
+    "smoke:main": "tsc src/services/storage/settings.ts src/services/input-injection/inject.ts src/main/hotkey.ts --outDir .smoke-build --module esnext --moduleResolution bundler --target es2022 --skipLibCheck && electron test/main-loop-smoke.mjs",
+    "smoke:renderer": "npm run build:smoke && electron test/renderer-loop-smoke.mjs",
+    "smoke": "npm run smoke:preload && npm run smoke:main && npm run smoke:renderer",
+    "test:update-e2e": "node scripts/update-e2e.mjs"
   },
   "dependencies": {
-    "electron-store": "^10.0.1"
-  },
-  "optionalDependencies": {
-    "uiohook-napi": "^1.1.0",
-    "@nut-tree/nut-js": "^4.0.0",
-    "better-sqlite3": "^11.3.0"
+    "@nut-tree-fork/nut-js": "^4.2.6",
+    "electron-store": "^11.0.2",
+    "electron-updater": "^6.8.3",
+    "uiohook-napi": "^1.5.5"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^4.3.1",
-    "electron": "^30.0.0",
-    "electron-builder": "^24.13.3",
-    "electron-vite": "^2.3.0",
-    "typescript": "^5.5.0",
-    "vite": "^5.4.0"
+    "@types/node": "^22.13.0",
+    "@types/react": "^19.0.8",
+    "@types/react-dom": "^19.0.3",
+    "@vitejs/plugin-react": "^6.1.1",
+    "electron": "^33.4.0",
+    "electron-builder": "^26.0.12",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tailwindcss": "^4.3.3",
+    "@tailwindcss/vite": "^4.3.3",
+    "typescript": "^5.7.3",
+    "vite": "^8.3.0",
+    "vite-plugin-electron": "^1.1.2"
   }
 }
