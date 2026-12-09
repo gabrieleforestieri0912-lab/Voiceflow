@@ -1,10 +1,11 @@
 import { useState } from "react";
 import type { AppSettings } from "../services/storage/settings";
+import { Panel, Row, Toggle, buttonCls } from "./ui";
 
-const card = "mt-6 space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5";
-const title = "text-sm font-semibold uppercase tracking-widest text-zinc-400";
-const input = "min-w-0 flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100";
-const smallBtn = "rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1 text-xs text-zinc-200 hover:bg-zinc-800";
+const input =
+  "min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-zinc-950 px-3 py-2 text-[13px] text-zinc-100 placeholder:text-zinc-500 focus-visible:border-zinc-400 focus-visible:outline-none";
+const list = "divide-y divide-white/[0.06] overflow-hidden rounded-xl bg-zinc-800/70";
+const smallBtn = "rounded-lg px-2.5 py-1 text-[12px] text-zinc-400 hover:bg-zinc-700 hover:text-zinc-100";
 
 export function VocabularySection({
   entries,
@@ -25,11 +26,7 @@ export function VocabularySection({
   };
 
   return (
-    <section className={card}>
-      <h2 className={title}>Vocabolario</h2>
-      <p className="text-xs leading-5 text-zinc-500">
-        Nomi e termini da riconoscere meglio. Se scrivi anche &laquo;sostituisci con&raquo;, la parola dettata viene cambiata (es. vf → VoiceFlow).
-      </p>
+    <div className="space-y-4">
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -37,26 +34,28 @@ export function VocabularySection({
           add();
         }}
       >
-        <input aria-label="Parola" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Parola" className={input} />
+        <input aria-label="Parola" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Parola, es. vf" className={input} />
         <input aria-label="Sostituisci con" value={replace} onChange={(e) => setReplace(e.target.value)} placeholder="Sostituisci con (facoltativo)" className={input} />
-        <button type="submit" className="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-100">
+        <button type="submit" className="shrink-0 rounded-lg bg-zinc-100 px-3.5 py-2 text-[13px] font-semibold text-zinc-900 hover:bg-white">
           Aggiungi
         </button>
       </form>
       {entries.length ? (
-        <ul className="divide-y divide-zinc-800 rounded-xl border border-zinc-800 bg-zinc-950">
+        <ul className={list}>
           {entries.map((e) => (
-            <li key={e.term} className="flex items-center gap-3 px-3 py-2 text-sm">
+            <li key={e.term} className="flex items-center gap-3 px-4 py-2.5 text-[14px]">
               <span className="text-zinc-100">{e.term}</span>
-              {e.replace ? <span className="text-zinc-500">→ {e.replace}</span> : null}
+              {e.replace ? <span className="text-zinc-400">diventa {e.replace}</span> : null}
               <button type="button" onClick={() => onChange(entries.filter((x) => x.term !== e.term))} className={`ml-auto ${smallBtn}`}>
                 Rimuovi
               </button>
             </li>
           ))}
         </ul>
-      ) : null}
-    </section>
+      ) : (
+        <p className="text-[14px] text-zinc-400">Nessuna parola ancora. Aggiungi nomi propri, sigle o termini tecnici che usi spesso.</p>
+      )}
+    </div>
   );
 }
 
@@ -76,31 +75,26 @@ export function HistorySection({
   const shown = entries.filter((e) => e.text.toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
-    <section className={card}>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className={title}>Storico</h2>
-        {entries.length ? (
-          <button type="button" onClick={onClear} className={smallBtn}>
-            Svuota
-          </button>
-        ) : null}
-      </div>
-      <label className="flex items-center justify-between gap-4 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3">
-        <span className="text-sm text-zinc-200">
-          Salva le dettature
-          <span className="block text-xs text-zinc-500">Le ultime 100, solo su questo PC. Spento: non viene salvato più nulla.</span>
-        </span>
-        <input type="checkbox" checked={enabled} onChange={(e) => onToggle(e.target.checked)} className="h-4 w-4 accent-white" />
-      </label>
+    <div className="space-y-4">
+      <Panel>
+        <Row label="Salva le dettature" hint="Le ultime 100, solo su questo PC. Spento, non viene salvato più nulla.">
+          <Toggle label="Salva le dettature" checked={enabled} onChange={onToggle} />
+        </Row>
+      </Panel>
       {entries.length ? (
         <>
-          <input aria-label="Cerca nello storico" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cerca…" className={`w-full ${input}`} />
-          <ul className="max-h-72 divide-y divide-zinc-800 overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-950">
+          <div className="flex gap-2">
+            <input aria-label="Cerca nello storico" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cerca nelle dettature" className={input} />
+            <button type="button" onClick={onClear} className={buttonCls}>
+              Svuota
+            </button>
+          </div>
+          <ul className={list}>
             {shown.map((e) => (
-              <li key={e.at} className="flex items-start gap-3 px-3 py-2">
+              <li key={e.at} className="flex items-start gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm leading-6 text-zinc-200">{e.text}</p>
-                  <p className="text-xs text-zinc-500">{new Date(e.at).toLocaleString("it-IT")}</p>
+                  <p className="text-[14px] leading-6 text-zinc-100">{e.text}</p>
+                  <p className="mt-0.5 text-[12px] text-zinc-400">{new Date(e.at).toLocaleString("it-IT", { dateStyle: "medium", timeStyle: "short" })}</p>
                 </div>
                 <button
                   type="button"
@@ -114,10 +108,11 @@ export function HistorySection({
               </li>
             ))}
           </ul>
+          {query && !shown.length ? <p className="text-[14px] text-zinc-400">Nessuna dettatura contiene &laquo;{query}&raquo;.</p> : null}
         </>
       ) : (
-        <p className="text-sm text-zinc-500">Nessuna dettatura ancora.</p>
+        <p className="text-[14px] text-zinc-400">Nessuna dettatura ancora.</p>
       )}
-    </section>
+    </div>
   );
 }

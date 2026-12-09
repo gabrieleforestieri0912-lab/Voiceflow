@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { UpdateStatus } from "../main/updater.js";
+import { Toggle, buttonCls } from "./ui";
 
 type UpdateInfo = { currentVersion: string; releaseUrl: string; packaged: boolean };
 
@@ -96,27 +97,21 @@ export function UpdateSection() {
                 ? "Aggiornamenti automatici disattivati"
                 : status.state === "error"
                   ? "Controllo aggiornamenti non riuscito"
-                  : `v${current}`;
+                  : "Nessun aggiornamento in attesa";
 
   const tone =
     status.state === "ready"
       ? "border-emerald-500/30 bg-emerald-500/10"
       : status.state === "error"
         ? "border-amber-500/30 bg-amber-500/10"
-        : "border-zinc-800 bg-zinc-950";
+        : "border-transparent bg-zinc-800/70";
 
   return (
-    <section className="mt-5 space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-semibold uppercase tracking-widest text-zinc-400">Aggiornamenti</h2>
-          <p className="mt-1 text-xs leading-5 text-zinc-500">
-            Controllo silenzioso all&apos;avvio e ogni 6 ore. Il download avviene in background e l&apos;installazione si applica
-            al riavvio — mai durante una dettatura.
-          </p>
-        </div>
-        <span className="shrink-0 rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1 text-xs text-zinc-400">v{current}</span>
-      </div>
+    <section className="space-y-4">
+      <p className="text-[14px] text-zinc-400">
+        VoiceFlow controlla da sola all&apos;avvio e ogni 6 ore. Scarica in background e installa al riavvio, mai mentre stai dettando.
+        Versione installata: {current}.
+      </p>
 
       <div className={`rounded-xl border p-4 ${tone}`}>
         <div className="flex items-center gap-3">
@@ -159,14 +154,14 @@ export function UpdateSection() {
                 type="button"
                 disabled={busy}
                 onClick={restartNow}
-                className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-100 disabled:opacity-50"
+                className="rounded-lg bg-zinc-100 px-3 py-1.5 text-[13px] font-semibold text-zinc-900 hover:bg-white disabled:opacity-50"
               >
                 Riavvia e aggiorna
               </button>
               <button
                 type="button"
                 onClick={snooze}
-                className="rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800"
+                className={buttonCls}
               >
                 Più tardi
               </button>
@@ -176,7 +171,7 @@ export function UpdateSection() {
               type="button"
               disabled={busy || status.state === "checking"}
               onClick={checkNow}
-              className="rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800 disabled:opacity-50"
+              className={buttonCls}
             >
               {busy || status.state === "checking" ? "Controllo…" : "Controlla ora"}
             </button>
@@ -194,15 +189,10 @@ export function UpdateSection() {
         </div>
       </div>
 
-      <label className="flex items-center justify-between gap-4 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3">
-        <span className="text-sm font-medium text-zinc-200">Aggiorna automaticamente in background</span>
-        <input
-          type="checkbox"
-          checked={autoCheck}
-          onChange={(e) => void toggleAuto(e.target.checked)}
-          className="h-4 w-4 accent-white"
-        />
-      </label>
+      <div className="flex items-center justify-between gap-4 rounded-xl bg-zinc-800/70 px-4 py-3.5">
+        <span className="text-[14px] text-zinc-100">Aggiorna automaticamente</span>
+        <Toggle label="Aggiorna automaticamente" checked={autoCheck} onChange={(v) => void toggleAuto(v)} />
+      </div>
 
       {!info?.packaged ? (
         <p className="text-xs leading-5 text-zinc-500">

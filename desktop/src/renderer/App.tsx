@@ -5,6 +5,7 @@ import { MODES, applyMode, type ModeId } from "../services/modes";
 import type { AppSettings } from "../services/storage/settings";
 import { UpdateSection } from "./UpdateSection";
 import { VocabularySection, HistorySection } from "./Library";
+import { NAV, Icon, Panel, Row, Keycaps, Toggle, selectCls, buttonCls, type Page } from "./ui";
 
 type Status = "idle" | "recording" | "processing" | "error";
 
@@ -26,7 +27,7 @@ function comboFromEvent(e: React.KeyboardEvent): string | null {
 }
 
 // Livello del microfono (0–1) inviato all'overlay ~16 volte al secondo. Ritorna la funzione di stop.
-function startLevelMeter(stream: MediaStream | null): () => void {
+function startLevelMeter(stream: MediaStream | null, onLevel: (level: number) => void): () => void {
   try {
     if (!stream) return () => {};
     const ctx = new AudioContext();
@@ -38,12 +39,15 @@ function startLevelMeter(stream: MediaStream | null): () => void {
       analyser.getFloatTimeDomainData(buf);
       let sum = 0;
       for (const v of buf) sum += v * v;
-      window.voiceflow.send("renderer:level", Math.sqrt(sum / buf.length));
+      const level = Math.sqrt(sum / buf.length);
+      window.voiceflow.send("renderer:level", level);
+      onLevel(level);
     }, 60);
     return () => {
       clearInterval(timer);
       void ctx.close();
       window.voiceflow.send("renderer:level", 0);
+      onLevel(0);
     };
   } catch {
     return () => {}; // senza Web Audio l'overlay resta con i puntini fermi
@@ -57,6 +61,9 @@ export default function App() {
   const [lastText, setLastText] = useState<string>("");
   const [error, setError] = useState<string>("");
   const [hotkeyError, setHotkeyError] = useState<string>("");
+  const [level, setLevel] = useState(0);
+  const [page, setPage] = useState<Page>("home");
+  const [diag, setDiag] = useState("");
   const [version, setVersion] = useState<string>("");
   const sessionRef = useRef<Session | null>(null);
   const stopMeterRef = useRef<(() => void) | null>(null);
@@ -166,7 +173,7 @@ export default function App() {
             return;
           }
           session.handle = handle;
-          stopMeterRef.current = startLevelMeter(handle.getStream());
+          stopMeterRef.current = startLevelMeter(handle.getStream(), setLevel);
           if (session.stopRequested) await finishSession(session);
         } catch (e) {
           session.finished = true;
@@ -210,110 +217,159 @@ export default function App() {
 
   if (!settings) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-950 text-zinc-100">
+      <div className="flex min-h-screen items-center justify-center bg-zinc-900 text-zinc-100">
         <p className="text-sm text-zinc-400">Caricamento impostazioni…</p>
       </div>
     );
   }
 
-  return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
-      <div className="mx-auto max-w-2xl p-6">
-        <header className="mb-6 flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight">VoiceFlow</h1>
-            <p className="mt-1 text-sm text-zinc-400">
-              Tieni premuto <kbd className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-xs text-zinc-200">{settings.hotkey}</kbd>{" "}
-              per dettare in qualsiasi app → rilascia per incollare.
-            </p>
-          </div>
-          <div className="shrink-0 rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1 text-xs text-zinc-400">
-            v{version || "0.1.0"} · Windows
-          </div>
-        </header>
+  const history = settings.history ?? [];
+  const words = history.reduce((n, h) => n + h.text.split(/\s+/).filter(Boolean).length, 0);
+  const mode = MODES.find((m) => m.id === (settings.mode ?? "pulito"));
+  const micLabel = devices.find((d) => d.deviceId === settings.audioDeviceId)?.label || "Predefinito di sistema";
+  const toggle = settings.hotkeyMode === "toggle";
+  const listening = status === "recording";
 
-        <div
-          className={[
-            "mb-6 rounded-2xl border p-4",
-            status === "recording"
-              ? "border-red-500/30 bg-red-500/10"
-              : status === "processing"
-                ? "border-amber-500/30 bg-amber-500/10"
-                : status === "error"
-                  ? "border-red-500/40 bg-red-950/40"
-                  : "border-zinc-800 bg-zinc-900/60",
-          ].join(" ")}
-        >
-          <div className="flex items-center gap-3">
-            <span
-              className={[
-                "h-2.5 w-2.5 rounded-full",
-                status === "recording"
-                  ? "animate-pulse bg-red-500"
-                  : status === "processing"
-                    ? "animate-pulse bg-amber-400"
-                    : status === "error"
-                      ? "bg-red-500"
-                      : "bg-emerald-500",
-              ].join(" ")}
-            />
-            <span className="text-sm font-medium">
-              {status === "recording"
-                ? "Registrazione… tieni premuto e parla"
-                : status === "processing"
-                  ? "Trascrizione in corso…"
-                  : status === "error"
-                    ? "Errore"
-                    : "Pronto — premi e tieni premuto la hotkey"}
+  const statusLine =
+    status === "recording"
+      ? toggle
+        ? "Ti ascolto. Premi di nuovo la scorciatoia per incollare."
+        : "Ti ascolto. Rilascia per incollare."
+      : status === "processing"
+        ? "Trascrivo…"
+        : status === "error"
+          ? "Non è andata"
+          : toggle
+            ? "Pronto. Premi la scorciatoia in qualsiasi app, parla, poi premila di nuovo."
+            : "Pronto. Tieni premuta la scorciatoia in qualsiasi app e parla.";
+
+  const home = (
+    <>
+      <section
+        aria-live="polite"
+        className={[
+          "rounded-2xl p-6 transition-colors duration-150",
+          listening ? "bg-zinc-800 ring-1 ring-[#ffd60a]/50" : "bg-zinc-800/70",
+        ].join(" ")}
+      >
+        <div className="flex flex-wrap items-center gap-5">
+          <Keycaps combo={settings.hotkey} lit={listening} size="lg" />
+          {listening ? (
+            <span className="flex h-12 items-center gap-[4px]" aria-hidden>
+              {[0.45, 0.8, 1, 0.9, 0.7, 0.4].map((k, i) => (
+                <span key={i} className="w-[4px] rounded-full bg-[#ffd60a] transition-[height] duration-75" style={{ height: `${4 + Math.min(1, level * 3) * k * 32}px` }} />
+              ))}
             </span>
-            <span className="ml-auto text-xs text-zinc-500">
-              {status === "idle" ? "icona nel system tray · chiudi finestra per restare in background" : ""}
-            </span>
-          </div>
-          {error ? <p className="mt-2 text-sm text-red-300">{error}</p> : null}
-          {lastText ? (
-            <div className="mt-3 rounded-xl bg-zinc-950 p-3">
-              <p className="text-xs font-medium uppercase tracking-widest text-zinc-500">Ultima trascrizione</p>
-              <p className="mt-1 text-sm leading-6 text-zinc-200">{lastText}</p>
-              <p className="mt-2 text-xs text-zinc-500">Incollata nell&apos;app attiva. Se l&apos;app non ha accettato Ctrl+V, incolla manualmente con Ctrl+V (è in clipboard).</p>
-            </div>
           ) : null}
         </div>
+        <p className="mt-5 text-[15px] text-zinc-100">{statusLine}</p>
+        {error ? <p className="mt-1 text-[13px] leading-5 text-red-300">{error}</p> : null}
 
-        <section className="space-y-5 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5">
-          <h2 className="text-sm font-semibold uppercase tracking-widest text-zinc-400">Impostazioni</h2>
+        <dl className="mt-6 grid grid-cols-3 gap-4 border-t border-white/[0.06] pt-4 text-[13px]">
+          <div className="min-w-0">
+            <dt className="text-zinc-400">Microfono</dt>
+            <dd className="mt-0.5 truncate text-zinc-100" title={micLabel}>{micLabel}</dd>
+          </div>
+          <div>
+            <dt className="text-zinc-400">Modalità</dt>
+            <dd className="mt-0.5 text-zinc-100">{mode?.label}</dd>
+          </div>
+          <div>
+            <dt className="text-zinc-400">Parole dettate</dt>
+            <dd className="mt-0.5 tabular-nums text-zinc-100">{words.toLocaleString("it-IT")}</dd>
+          </div>
+        </dl>
+      </section>
 
-          <label className="block">
-            <span className="text-sm font-medium text-zinc-200">Microfono</span>
-            <select
-              value={settings.audioDeviceId ?? ""}
-              onChange={(e) => updateSetting("audioDeviceId", e.target.value || null)}
-              className="mt-1 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
-            >
-              <option value="">Predefinito di sistema</option>
-              {devices.map((d) => (
-                <option key={d.deviceId} value={d.deviceId}>
-                  {d.label || `Microfono ${d.deviceId.slice(0, 8)}`}
+      <div className="mt-8 flex items-baseline justify-between">
+        <h2 className="text-[15px] font-semibold text-zinc-100">Dettature recenti</h2>
+        {history.length > 3 ? (
+          <button type="button" onClick={() => setPage("storico")} className="text-[13px] text-zinc-400 hover:text-zinc-100">
+            Vedi tutte
+          </button>
+        ) : null}
+      </div>
+      {history.length ? (
+        <ul className="mt-3 space-y-2">
+          {history.slice(0, 3).map((h) => (
+            <li key={h.at} className="rounded-xl bg-zinc-800/70 px-4 py-3">
+              <p className="line-clamp-2 text-[14px] leading-6 text-zinc-100">{h.text}</p>
+              <p className="mt-1 text-[12px] text-zinc-400">{timeAgo(h.at)}</p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-3 text-[14px] text-zinc-400">
+          {settings.saveHistory === false
+            ? "Lo storico è spento: le dettature non vengono salvate."
+            : "Qui compaiono le tue dettature. Prova ora: apri una chat o un documento e usa la scorciatoia."}
+        </p>
+      )}
+      {lastText && !history.length ? (
+        <p className="mt-3 rounded-xl bg-zinc-800/70 px-4 py-3 text-[14px] leading-6 text-zinc-100">{lastText}</p>
+      ) : null}
+    </>
+  );
+
+  const pages: Record<Page, { title: string; intro?: string; body: React.ReactNode }> = {
+    home: { title: "Home", body: home },
+    dettatura: {
+      title: "Dettatura",
+      intro: "Come VoiceFlow trasforma la voce in testo prima di incollarlo.",
+      body: (
+        <Panel>
+          <Row label="Lingua" hint="Automatica riconosce da sola italiano e inglese.">
+            <select aria-label="Lingua" value={settings.language} onChange={(e) => updateSetting("language", e.target.value)} className={selectCls}>
+              <option value="auto">Automatica</option>
+              <option value="it">Italiano</option>
+              <option value="en">Inglese</option>
+            </select>
+          </Row>
+          <Row label="Modalità di scrittura" hint={<>{mode?.desc} Puoi dettare &laquo;virgola&raquo;, &laquo;punto&raquo;, &laquo;a capo&raquo;.</>}>
+            <select aria-label="Modalità di scrittura" value={settings.mode ?? "pulito"} onChange={(e) => updateSetting("mode", e.target.value as ModeId)} className={selectCls}>
+              {MODES.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
                 </option>
               ))}
             </select>
-            <span className="mt-1 block text-xs text-zinc-500">
-              Se il microfono non compare, consenti l&apos;accesso in Impostazioni di Windows → Privacy → Microfono, poi premi Aggiorna.
-            </span>
-            <button
-              type="button"
-              onClick={refreshDevices}
-              className="mt-2 rounded-full border border-zinc-800 bg-zinc-950 px-3 py-1 text-xs text-zinc-300 hover:bg-zinc-900"
-            >
-              Aggiorna elenco
-            </button>
-          </label>
-
-          <label className="block">
-            <span className="text-sm font-medium text-zinc-200">Scorciatoia</span>
+          </Row>
+        </Panel>
+      ),
+    },
+    vocabolario: {
+      title: "Vocabolario",
+      intro: "Nomi e termini da riconoscere meglio, e parole da sostituire mentre detti.",
+      body: <VocabularySection entries={settings.vocabulary ?? []} onChange={(v) => updateSetting("vocabulary", v)} />,
+    },
+    storico: {
+      title: "Storico",
+      body: (
+        <HistorySection
+          entries={history}
+          enabled={settings.saveHistory ?? true}
+          onClear={() => updateSetting("history", [])}
+          onToggle={(on) => updateSetting("saveHistory", on)}
+        />
+      ),
+    },
+    scorciatoie: {
+      title: "Scorciatoie",
+      body: (
+        <Panel>
+          <Row
+            label="Detta"
+            hint={
+              hotkeyError ? (
+                <span className="text-red-300">{hotkeyError}</span>
+              ) : (
+                "Clicca il campo e premi la nuova combinazione, per esempio Ctrl+Shift+D."
+              )
+            }
+          >
             <input
               readOnly
-              value={settings.hotkey}
+              value={settings.hotkey.replace("Space", "Spazio")}
               aria-label="Scorciatoia: clicca e premi la combinazione"
               onKeyDown={async (e) => {
                 const combo = comboFromEvent(e);
@@ -323,173 +379,151 @@ export default function App() {
                 setSettings(updated);
                 setHotkeyError(updated.hotkey === combo ? "" : `${combo} non è valida: usa Ctrl, Alt, Shift o Win più una lettera, un numero, Spazio o un tasto F.`);
               }}
-              className="mt-1 w-full cursor-pointer rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-sm text-zinc-100 focus:border-zinc-500 focus:outline-none"
+              className="w-44 cursor-pointer rounded-lg border border-white/[0.08] bg-zinc-950 px-3 py-1.5 text-center text-[13px] font-semibold text-zinc-100 focus-visible:border-[#ffd60a] focus-visible:outline-none"
             />
-            {hotkeyError ? <span className="mt-1 block text-xs text-red-300">{hotkeyError}</span> : null}
-            <span className="mt-1 block text-xs text-zinc-500">
-              Clicca il campo e premi la nuova combinazione (es. Ctrl+Shift+D). Esc annulla la registrazione con &laquo;premi per iniziare&raquo; o con scorciatoie senza Ctrl: tenendo premuto Ctrl, Windows lo legge come Ctrl+Esc e apre il menu Start.
-            </span>
-          </label>
-
-          <label className="block">
-            <span className="text-sm font-medium text-zinc-200">Come usare la scorciatoia</span>
-            <select
-              value={settings.hotkeyMode ?? "hold"}
-              onChange={(e) => updateSetting("hotkeyMode", e.target.value)}
-              className="mt-1 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
-            >
-              <option value="hold">Tieni premuto per dettare, rilascia per incollare</option>
-              <option value="toggle">Premi per iniziare, premi di nuovo per incollare</option>
+          </Row>
+          <Row label="Come si usa" hint={toggle ? "Premi una volta per iniziare e di nuovo per incollare." : "Tieni premuto mentre parli, rilascia per incollare."}>
+            <select aria-label="Come si usa la scorciatoia" value={settings.hotkeyMode ?? "hold"} onChange={(e) => updateSetting("hotkeyMode", e.target.value)} className={selectCls}>
+              <option value="hold">Tieni premuto</option>
+              <option value="toggle">Premi per iniziare</option>
             </select>
-          </label>
+          </Row>
+          <Row
+            label="Annulla"
+            hint="Esc annulla la dettatura senza incollare. Con Tieni premuto e una scorciatoia con Ctrl non funziona: Windows legge Ctrl+Esc e apre il menu Start."
+          >
+            <Keycaps combo="Esc" />
+          </Row>
+        </Panel>
+      ),
+    },
+    generali: {
+      title: "Generali",
+      body: (
+        <div className="space-y-6">
+          <Panel>
+            <Row label="Microfono" hint="Non lo trovi? Consenti l'accesso in Impostazioni di Windows › Privacy › Microfono, poi aggiorna l'elenco.">
+              <div className="flex items-center gap-2">
+                <select aria-label="Microfono" value={settings.audioDeviceId ?? ""} onChange={(e) => updateSetting("audioDeviceId", e.target.value || null)} className={selectCls}>
+                  <option value="">Predefinito di sistema</option>
+                  {devices.map((d) => (
+                    <option key={d.deviceId} value={d.deviceId}>
+                      {d.label || `Microfono ${d.deviceId.slice(0, 8)}`}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" onClick={refreshDevices} className={buttonCls}>
+                  Aggiorna
+                </button>
+              </div>
+            </Row>
+            <Row label="Avvia con Windows">
+              <Toggle label="Avvia con Windows" checked={settings.autoLaunch} onChange={(v) => updateSetting("autoLaunch", v)} />
+            </Row>
+            <Row label="Avvia nascosta" hint="Parte solo con l'icona nell'area di notifica.">
+              <Toggle label="Avvia nascosta" checked={settings.launchMinimized} onChange={(v) => updateSetting("launchMinimized", v)} />
+            </Row>
+            <Row label="Tutorial iniziale" hint="Ripercorri la configurazione guidata.">
+              <button
+                type="button"
+                className={buttonCls}
+                onClick={async () => {
+                  try {
+                    await window.voiceflow.invoke("onboarding:reset");
+                  } catch (e) {
+                    setError((e as Error).message);
+                  }
+                }}
+              >
+                Rifai il tutorial
+              </button>
+            </Row>
+          </Panel>
 
-          <label className="block">
-            <span className="text-sm font-medium text-zinc-200">Lingua trascrizione</span>
-            <select
-              value={settings.language}
-              onChange={(e) => updateSetting("language", e.target.value)}
-              className="mt-1 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
-            >
-              <option value="auto">Auto (Whisper)</option>
-              <option value="it">Italiano</option>
-              <option value="en">English</option>
-            </select>
-          </label>
-
-          <label className="block">
-            <span className="text-sm font-medium text-zinc-200">Modalità di scrittura</span>
-            <select
-              value={settings.mode ?? "pulito"}
-              onChange={(e) => updateSetting("mode", e.target.value as ModeId)}
-              className="mt-1 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
-            >
-              {MODES.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-            <span className="mt-1 block text-xs text-zinc-500">
-              {MODES.find((m) => m.id === (settings.mode ?? "pulito"))?.desc} Puoi dettare &laquo;virgola&raquo;, &laquo;punto&raquo;, &laquo;a capo&raquo;.
-            </span>
-          </label>
-
-          <label className="flex items-center justify-between gap-4 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3">
-            <span className="text-sm font-medium text-zinc-200">Avvio automatico all&apos;accesso</span>
-            <input
-              type="checkbox"
-              checked={settings.autoLaunch}
-              onChange={(e) => updateSetting("autoLaunch", e.target.checked)}
-              className="h-4 w-4 accent-white"
-            />
-          </label>
-
-          <label className="flex items-center justify-between gap-4 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3">
-            <span className="text-sm font-medium text-zinc-200">Avvia minimizzata (solo tray)</span>
-            <input
-              type="checkbox"
-              checked={settings.launchMinimized}
-              onChange={(e) => updateSetting("launchMinimized", e.target.checked)}
-              className="h-4 w-4 accent-white"
-            />
-          </label>
-
-          <div className="flex items-center justify-between gap-3 rounded-xl bg-zinc-950 p-3">
-            <span className="text-xs leading-5 text-zinc-400">
-              Vuoi rifare il tour iniziale? Lo ritrovi in <strong className="text-zinc-200">Tray → Rifai tutorial</strong>.
-            </span>
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  await window.voiceflow.invoke("onboarding:reset");
-                } catch (e) {
-                  setError((e as Error).message);
-                }
-              }}
-              className="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-100"
-            >
-              Rifai tutorial
-            </button>
-          </div>
-
-          {settings.onboarding_completed === false && (
-            <div className="rounded-xl border border-amber-500/20 bg-amber-950/20 px-3 py-2 text-xs leading-5 text-amber-200/90">
-              Onboarding non completato — l&apos;app mostra il tutorial al prossimo avvio. Completalo dal tray (Rifai tutorial) o chiudi questa
-              finestra per restare in background.
-            </div>
-          )}
-
-          <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3">
-            <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500">Diagnostica (Giorno 5)</p>
-            <p className="mt-1 text-xs leading-5 text-zinc-500">
-              Log locale + invio manuale — niente Sentry di default. I pulsanti sotto simulano un crash main/renderer e verificano che finisca in{" "}
-              <code className="rounded bg-zinc-900 px-1 py-0.5">%APPDATA%/VoiceFlow/logs/voiceflow-crash.log</code> senza inviare contenuto dettato.
+          <details className="group rounded-xl bg-zinc-800/40 px-4 py-3 text-[13px] text-zinc-400">
+            <summary className="cursor-pointer text-zinc-300 marker:text-zinc-500">Diagnostica</summary>
+            <p className="mt-2 leading-5">
+              Gli errori finiscono in un file locale e non contengono il testo dettato. Nulla viene inviato senza che tu lo condivida.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button
                 type="button"
+                className={buttonCls}
                 onClick={async () => {
-                  const r = (await window.voiceflow.invoke("crash:simulateMain")) as { ts: string; message: string };
-                  setError(`Crash main simulato @ ${r.ts} — controlla Diagnostica sotto.`);
-                  setStatus("error");
+                  const d = (await window.voiceflow.invoke("diagnostics:get")) as { crashTail: string; analytics: unknown; crashLogPath: string };
+                  setDiag(`File: ${d.crashLogPath}\n\n${d.crashTail}\n\nEventi: ${JSON.stringify(d.analytics, null, 2)}`);
                 }}
-                className="rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800"
-              >
-                Simula crash main
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  const r = (await window.voiceflow.invoke("crash:simulateRenderer")) as { ts: string; message: string };
-                  setError(`Crash renderer simulato @ ${r.ts} — controlla log.`);
-                  setStatus("error");
-                }}
-                className="rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800"
-              >
-                Simula crash renderer
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  const d = (await window.voiceflow.invoke("diagnostics:get")) as {
-                    crashTail: string;
-                    analytics: unknown;
-                    crashLogPath: string;
-                  };
-                  setLastText(`Diagnostica — log: ${d.crashLogPath}\n\n${d.crashTail}\n\nAnalytics: ${JSON.stringify(d.analytics, null, 2)}`);
-                  setStatus("idle");
-                  setError("");
-                }}
-                className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-100"
               >
                 Mostra diagnostica
               </button>
+              <button
+                type="button"
+                className={buttonCls}
+                onClick={async () => {
+                  const r = (await window.voiceflow.invoke("crash:simulateMain")) as { ts: string };
+                  setDiag(`Errore di prova registrato alle ${r.ts}.`);
+                }}
+              >
+                Registra un errore di prova
+              </button>
             </div>
-          </div>
-        </section>
+            {diag ? <pre className="mt-3 max-h-56 overflow-auto whitespace-pre-wrap rounded-lg bg-zinc-950 p-3 text-[12px] text-zinc-300">{diag}</pre> : null}
+          </details>
+        </div>
+      ),
+    },
+    aggiornamenti: { title: "Aggiornamenti", body: <UpdateSection /> },
+  };
 
-        <VocabularySection
-          entries={settings.vocabulary ?? []}
-          onChange={(v) => updateSetting("vocabulary", v)}
-        />
+  const current = pages[page];
 
-        <HistorySection
-          entries={settings.history ?? []}
-          enabled={settings.saveHistory ?? true}
-          onClear={() => updateSetting("history", [])}
-          onToggle={(on) => updateSetting("saveHistory", on)}
-        />
+  return (
+    <div className="flex h-screen bg-zinc-900 text-zinc-100">
+      <nav aria-label="Sezioni" className="flex w-52 shrink-0 flex-col bg-zinc-950 px-3 pb-4 pt-5">
+        <div className="mb-5 flex items-center gap-2.5 px-2">
+          <img src="./voiceflow-mark.png" alt="" className="h-7 w-7 rounded-md" />
+          <span className="text-[15px] font-semibold tracking-tight">VoiceFlow</span>
+        </div>
+        <ul className="space-y-0.5">
+          {NAV.map((n) => {
+            const active = n.id === page;
+            return (
+              <li key={n.id}>
+                <button
+                  type="button"
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => setPage(n.id)}
+                  className={[
+                    "flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-[14px] transition-colors focus-visible:outline-2 focus-visible:outline-zinc-300",
+                    active ? "bg-zinc-800 text-zinc-100" : "text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-100",
+                  ].join(" ")}
+                >
+                  <Icon page={n.id} />
+                  {n.label}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="mt-auto px-2.5 text-[12px] text-zinc-500">Versione {version || "0.1.0"}</div>
+      </nav>
 
-        <UpdateSection />
-
-        <footer className="mt-6 text-xs text-zinc-500">
-          <p>
-            Trascrizione: cloud Whisper via Supabase Edge Function (nessuna chiave nel bundle). Audio non salvato. Vedi{" "}
-            <code className="rounded bg-zinc-900 px-1 py-0.5">docs/scope.md</code> §5.
-          </p>
-        </footer>
-      </div>
+      <main className="min-w-0 flex-1 overflow-y-auto">
+        <div className="max-w-[680px] px-10 pb-12 pt-8">
+          <h1 className="text-[22px] font-semibold tracking-tight">{current.title}</h1>
+          {current.intro ? <p className="mt-1 text-[14px] text-zinc-400">{current.intro}</p> : null}
+          <div className="mt-6">{current.body}</div>
+        </div>
+      </main>
     </div>
   );
+}
+
+function timeAgo(iso: string): string {
+  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (min < 1) return "Adesso";
+  if (min < 60) return `${min} min fa`;
+  const h = Math.round(min / 60);
+  if (h < 24) return h === 1 ? "1 ora fa" : `${h} ore fa`;
+  return new Date(iso).toLocaleDateString("it-IT", { day: "numeric", month: "long" });
 }

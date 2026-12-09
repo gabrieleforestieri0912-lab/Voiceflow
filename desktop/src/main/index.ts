@@ -71,13 +71,14 @@ let quitting = false;
 
 async function createMainWindow() {
   mainWindow = new BrowserWindow({
-    title: "VoiceFlow — Impostazioni",
-    width: 640,
-    height: 560,
+    title: "VoiceFlow",
+    width: 920,
+    height: 640,
+    minWidth: 760,
+    minHeight: 520,
+    backgroundColor: "#2a2b2d", // niente lampo bianco all'apertura
     show: false,
-    resizable: false,
     minimizable: true,
-    maximizable: false,
     icon: path.join(process.env.VITE_PUBLIC ?? RENDERER_DIST, "favicon.ico"),
     webPreferences: {
       preload,
