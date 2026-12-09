@@ -183,6 +183,7 @@ function setupIpc() {
     updateOverlayState(overlayWindow, state);
     setTrayState(state);
   });
+  ipcMain.on("renderer:level", (_e, level: number) => overlayWindow?.webContents.send("overlay:level", level));
 
   ipcMain.handle(
     "transcription:transcribe",

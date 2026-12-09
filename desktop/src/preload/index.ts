@@ -45,12 +45,13 @@ const ALLOWED_ON = new Set([
   "hotkey:up",
   "hotkey:cancel",
   "overlay:state",
+  "overlay:level",
   "onboarding:reset-ui",
   "onboarding:show",
   "update:status",
 ]);
 
-const ALLOWED_SEND = new Set(["renderer:recording-state"]);
+const ALLOWED_SEND = new Set(["renderer:recording-state", "renderer:level"]);
 
 type Listener = (...args: unknown[]) => void;
 type Wrapped = (event: Electron.IpcRendererEvent, ...args: unknown[]) => void;

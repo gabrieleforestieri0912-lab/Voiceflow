@@ -7,8 +7,8 @@ export function createOverlayWindow(
   rendererDist: string,
 ): BrowserWindow {
   const overlay = new BrowserWindow({
-    width: 320,
-    height: 72,
+    width: 200,
+    height: 64,
     show: false,
     frame: false,
     transparent: true,

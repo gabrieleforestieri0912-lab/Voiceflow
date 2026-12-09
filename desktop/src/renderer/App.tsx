@@ -25,6 +25,31 @@ function comboFromEvent(e: React.KeyboardEvent): string | null {
   return [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Win", key].filter(Boolean).join("+");
 }
 
+// Livello del microfono (0–1) inviato all'overlay ~16 volte al secondo. Ritorna la funzione di stop.
+function startLevelMeter(stream: MediaStream | null): () => void {
+  try {
+    if (!stream) return () => {};
+    const ctx = new AudioContext();
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 512;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    const buf = new Float32Array(analyser.fftSize);
+    const timer = setInterval(() => {
+      analyser.getFloatTimeDomainData(buf);
+      let sum = 0;
+      for (const v of buf) sum += v * v;
+      window.voiceflow.send("renderer:level", Math.sqrt(sum / buf.length));
+    }, 60);
+    return () => {
+      clearInterval(timer);
+      void ctx.close();
+      window.voiceflow.send("renderer:level", 0);
+    };
+  } catch {
+    return () => {}; // senza Web Audio l'overlay resta con i puntini fermi
+  }
+}
+
 export default function App() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
@@ -34,6 +59,7 @@ export default function App() {
   const [hotkeyError, setHotkeyError] = useState<string>("");
   const [version, setVersion] = useState<string>("");
   const sessionRef = useRef<Session | null>(null);
+  const stopMeterRef = useRef<(() => void) | null>(null);
 
   const loadSettings = useCallback(async () => {
     const s = (await window.voiceflow.invoke("settings:get")) as AppSettings;
@@ -73,6 +99,7 @@ export default function App() {
       if (sessionRef.current === session) sessionRef.current = null;
 
       const handle = session.handle;
+      stopMeterRef.current?.();
       setStatus("processing");
       window.voiceflow.send("renderer:recording-state", "processing");
       try {
@@ -116,6 +143,7 @@ export default function App() {
   useEffect(() => {
     const offDown = window.voiceflow.on("hotkey:down", () => {
       const stale = sessionRef.current;
+      stopMeterRef.current?.();
       if (stale) {
         stale.finished = true;
         stale.handle?.dispose();
@@ -138,6 +166,7 @@ export default function App() {
             return;
           }
           session.handle = handle;
+          stopMeterRef.current = startLevelMeter(handle.getStream());
           if (session.stopRequested) await finishSession(session);
         } catch (e) {
           session.finished = true;
@@ -162,6 +191,7 @@ export default function App() {
 
     const offCancel = window.voiceflow.on("hotkey:cancel", () => {
       const session = sessionRef.current;
+      stopMeterRef.current?.();
       if (session) {
         session.finished = true;
         session.handle?.dispose();

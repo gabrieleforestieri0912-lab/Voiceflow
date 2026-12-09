@@ -1,39 +1,48 @@
 import { useEffect, useState } from "react";
 
+// Altezza relativa di ogni puntino: quelli centrali reagiscono di più, come un'onda.
+const SHAPE = [0.45, 0.8, 1, 0.9, 0.7, 0.4];
+
+/** Mini-registratore: pillola nera con 6 puntini che seguono la voce (stile Superwhisper). */
 export default function Overlay() {
   const [state, setState] = useState<string>("idle");
+  const [level, setLevel] = useState(0);
 
   useEffect(() => {
-    const off1 = window.voiceflow.on("overlay:state", (s) => setState(String(s)));
-    const off2 = window.voiceflow.on("hotkey:down", () => setState("recording"));
-    const off3 = window.voiceflow.on("hotkey:up", () => setState("processing"));
-    return () => {
-      off1();
-      off2();
-      off3();
-    };
+    const offs = [
+      window.voiceflow.on("overlay:state", (s) => setState(String(s))),
+      window.voiceflow.on("hotkey:down", () => setState("recording")),
+      window.voiceflow.on("hotkey:up", () => setState("processing")),
+      window.voiceflow.on("overlay:level", (v) => setLevel(Number(v) || 0)),
+    ];
+    return () => offs.forEach((off) => off());
   }, []);
 
   if (state === "idle" || state === "hidden") return null;
+  const recording = state === "recording";
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-transparent p-2">
+    <div className="flex h-screen items-end justify-center bg-transparent pb-2">
       <div
-        className={[
-          "flex items-center gap-3 rounded-full border px-5 py-3 shadow-2xl backdrop-blur",
-          state === "recording"
-            ? "border-red-500/40 bg-red-500/95 text-white"
-            : "border-amber-500/40 bg-amber-500/95 text-zinc-950",
-        ].join(" ")}
-        style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
+        role="status"
+        aria-label={recording ? "Registrazione in corso" : "Trascrizione in corso"}
+        className="flex h-10 items-center gap-[3px] rounded-full border border-white/25 bg-black px-5 shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
       >
-        <span
-          className={["h-2.5 w-2.5 rounded-full", state === "recording" ? "animate-ping bg-white" : "animate-spin border-2 border-zinc-900 border-t-transparent"].join(" ")}
-          aria-hidden
-        />
-        <span className="text-sm font-semibold">
-          {state === "recording" ? "Registrazione… rilascia per trascrivere" : "Trascrizione…"}
-        </span>
+        {SHAPE.map((k, i) =>
+          recording ? (
+            <span
+              key={i}
+              className="w-[3px] rounded-full bg-white transition-[height] duration-75"
+              style={{ height: `${3 + Math.min(1, level * 3) * k * 18}px` }}
+            />
+          ) : (
+            <span
+              key={i}
+              className="h-[3px] w-[3px] animate-pulse rounded-full bg-[#ffd60a]"
+              style={{ animationDelay: `${i * 120}ms` }}
+            />
+          ),
+        )}
       </div>
     </div>
   );
