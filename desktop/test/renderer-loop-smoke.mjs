@@ -249,6 +249,16 @@ async function main() {
   });
   check("D. permesso negato: overlay riportato a idle", d.sends.some((s) => s[1] === "idle"), d.sends);
 
+  // ---- Scenario E: Esc annulla la registrazione (niente trascrizione, niente incolla)
+  await js("__smoke.reset(); __smoke.delays.gum = 0; __smoke.delays.gumError = null");
+  await js('__smoke.emit("hotkey:down")');
+  await sleep(300);
+  await js('__smoke.emit("hotkey:cancel")');
+  await sleep(600);
+  const e = await state();
+  check("E. Esc: nessun testo incollato e microfono rilasciato", e.injected.length === 0 && e.activeRecorders === 0 && e.trackStops === e.micCalls, e);
+  check("E. Esc: overlay riportato a idle", e.sends.some((s) => s[1] === "idle"), e.sends);
+
   const failed = results.filter((r) => !r.ok);
   console.log("SMOKE_SUMMARY " + JSON.stringify({ total: results.length, failed: failed.map((f) => f.name), pageErrors }));
   app.exit(failed.length ? 1 : 0);

@@ -11,6 +11,7 @@
 let active = false;
 let downHandler: (() => void) | null = null;
 let upHandler: (() => void) | null = null;
+let cancelHandler: (() => void) | null = null;
 let hotkeyString = "Ctrl+Space";
 
 // Stato tasti per riconoscimento Ctrl+Space hold
@@ -72,10 +73,12 @@ export async function registerHotkey(
   hotkey: string,
   onDown: () => void,
   onUp: () => void,
+  onCancel?: () => void,
 ): Promise<boolean> {
   hotkeyString = hotkey;
   downHandler = onDown;
   upHandler = onUp;
+  cancelHandler = onCancel ?? null;
 
   const hook = await ensureHook();
   if (!hook || !UiohookKeyRef) {
@@ -90,6 +93,8 @@ export async function registerHotkey(
   }
 
   const onKeydown = (e: { keycode: number }) => {
+    // Esc annulla la dettatura in corso (l'hook non blocca il tasto: le altre app lo ricevono comunque).
+    if (e.keycode === UiohookKeyRef?.Escape) cancelHandler?.();
     if (keyIsCtrl(e.keycode)) ctrlDown = true;
     if (keyIsSpace(e.keycode)) spaceDown = true;
     if (ctrlDown && spaceDown && !isHotkeyHeld) {

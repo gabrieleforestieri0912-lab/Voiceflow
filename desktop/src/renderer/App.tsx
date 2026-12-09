@@ -4,6 +4,7 @@ import { transcribeAudio } from "../services/transcription/client";
 import { MODES, applyMode, type ModeId } from "../services/modes";
 import type { AppSettings } from "../services/storage/settings";
 import { UpdateSection } from "./UpdateSection";
+import { VocabularySection, HistorySection } from "./Library";
 
 type Status = "idle" | "recording" | "processing" | "error";
 
@@ -75,15 +76,18 @@ export default function App() {
           return;
         }
         const s = settings ?? (await loadSettings());
-        const res = await transcribeAudio(blob, s.language);
+        const vocab = s.vocabulary ?? [];
+        const res = await transcribeAudio(blob, s.language, vocab.map((v) => v.term));
         if ("error" in res) {
           setStatus("error");
           setError(res.error);
           return;
         }
-        const text = applyMode(res.text, s.mode ?? "pulito");
+        const replacements = vocab.filter((v) => v.replace).map((v) => ({ from: v.term, to: v.replace as string }));
+        const text = applyMode(res.text, s.mode ?? "pulito", replacements);
         setLastText(text);
         const inj = (await window.voiceflow.invoke("input:injectText", text)) as { ok: boolean; error?: string };
+        void loadSettings(); // il main ha aggiunto il testo allo storico
         if (!inj.ok) {
           setStatus("error");
           setError(inj.error ?? "Iniezione fallita — testo copiato in clipboard, incolla con Ctrl+V.");
@@ -148,9 +152,21 @@ export default function App() {
       if (session.handle) void finishSession(session);
     });
 
+    const offCancel = window.voiceflow.on("hotkey:cancel", () => {
+      const session = sessionRef.current;
+      if (session) {
+        session.finished = true;
+        session.handle?.dispose();
+        sessionRef.current = null;
+      }
+      setStatus("idle");
+      window.voiceflow.send("renderer:recording-state", "idle");
+    });
+
     return () => {
       offDown();
       offUp();
+      offCancel();
     };
   }, [settings, loadSettings, finishSession]);
 
@@ -264,8 +280,20 @@ export default function App() {
               className="mt-1 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-sm text-zinc-100"
             />
             <span className="mt-1 block text-xs text-zinc-500">
-              MVP: supporta Ctrl+Space (hold). Altre combo saranno configurabili in Fase 2. Richiede riavvio dettatura per applicare.
+              Per ora è supportato solo Ctrl+Space. Durante la registrazione premi Esc per annullare.
             </span>
+          </label>
+
+          <label className="block">
+            <span className="text-sm font-medium text-zinc-200">Come usare la scorciatoia</span>
+            <select
+              value={settings.hotkeyMode ?? "hold"}
+              onChange={(e) => updateSetting("hotkeyMode", e.target.value)}
+              className="mt-1 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
+            >
+              <option value="hold">Tieni premuto per dettare, rilascia per incollare</option>
+              <option value="toggle">Premi per iniziare, premi di nuovo per incollare</option>
+            </select>
           </label>
 
           <label className="block">
@@ -393,6 +421,13 @@ export default function App() {
             </div>
           </div>
         </section>
+
+        <VocabularySection
+          entries={settings.vocabulary ?? []}
+          onChange={(v) => updateSetting("vocabulary", v)}
+        />
+
+        <HistorySection entries={settings.history ?? []} onClear={() => updateSetting("history", [])} />
 
         <UpdateSection />
 

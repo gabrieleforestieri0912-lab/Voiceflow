@@ -20,6 +20,7 @@ import type { ModeId } from "../modes";
 
 export type AppSettings = {
   hotkey: string;
+  hotkeyMode: "hold" | "toggle"; // tieni premuto, oppure premi per avviare e di nuovo per fermare
   audioDeviceId: string | null;
   autoLaunch: boolean;
   launchMinimized: boolean;
@@ -32,10 +33,15 @@ export type AppSettings = {
   // Auto-update (Giorno 6): on/off del check periodico + snooze "Più tardi".
   autoUpdate: boolean;
   updateSnoozedUntil: string | null;
+  // Parole da riconoscere; con `replace` diventano una sostituzione (es. "vf" → "VoiceFlow").
+  vocabulary: { term: string; replace?: string }[];
+  // Storico locale delle dettature (solo su questo PC, ultime 100).
+  history: { text: string; at: string }[];
 };
 
 const DEFAULTS: AppSettings = {
   hotkey: "Ctrl+Space",
+  hotkeyMode: "hold",
   audioDeviceId: null,
   autoLaunch: false,
   launchMinimized: false,
@@ -47,6 +53,8 @@ const DEFAULTS: AppSettings = {
   onboarding_completed_at: null,
   autoUpdate: true,
   updateSnoozedUntil: null,
+  vocabulary: [],
+  history: [],
 };
 
 type StoreLike = {

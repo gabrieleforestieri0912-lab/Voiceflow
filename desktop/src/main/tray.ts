@@ -70,6 +70,19 @@ export function createTray(opts: {
   return tray;
 }
 
+const TRAY_STATES: Record<string, { file: string; tip: string }> = {
+  recording: { file: "tray-recording.png", tip: "VoiceFlow — registrazione… (Esc per annullare)" },
+  processing: { file: "tray-processing.png", tip: "VoiceFlow — trascrizione…" },
+};
+
+/** Icona e tooltip secondo lo stato della dettatura: pronta, registra, elabora. */
+export function setTrayState(state: string): void {
+  if (!trayRef || trayRef.isDestroyed()) return;
+  const s = TRAY_STATES[state];
+  trayRef.setImage(loadTrayIcon(s?.file));
+  trayRef.setToolTip(s?.tip ?? "VoiceFlow — tieni Ctrl+Spazio per dettare");
+}
+
 /** Ricostruisce il menu (dopo un cambio di stato update o pausa/riprendi). */
 export function refreshTrayMenu(): void {
   if (!trayRef || !buildRef) return;

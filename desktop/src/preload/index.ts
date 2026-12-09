@@ -43,6 +43,7 @@ const ALLOWED_ON = new Set([
   "main-process-message",
   "hotkey:down",
   "hotkey:up",
+  "hotkey:cancel",
   "overlay:state",
   "onboarding:reset-ui",
   "onboarding:show",

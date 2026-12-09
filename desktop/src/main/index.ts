@@ -4,7 +4,7 @@ import path from "node:path";
 import os from "node:os";
 import { initStorage, getSettings, setSetting } from "../services/storage/settings.js";
 import { registerHotkey, unregisterHotkey, stopHotkey, isHotkeyActive, testHook } from "./hotkey.js";
-import { createTray, refreshTrayMenu } from "./tray.js";
+import { createTray, refreshTrayMenu, setTrayState } from "./tray.js";
 import {
   initUpdater,
   getUpdateStatus,
@@ -141,7 +141,7 @@ function setupIpc() {
     setSetting(key as never, value as never);
     if (key === "hotkey" && typeof value === "string") {
       unregisterHotkey();
-      registerHotkey(value as string, handleHotkeyDown, handleHotkeyUp);
+      registerHotkey(value as string, handleHotkeyDown, handleHotkeyUp, handleHotkeyCancel);
     }
     if (key === "autoLaunch" && typeof value === "boolean") {
       app.setLoginItemSettings({ openAtLogin: value, openAsHidden: true });
@@ -179,6 +179,7 @@ function setupIpc() {
   ipcMain.handle("overlay:getState", () => ({ isHotkeyActive: isHotkeyActive() }));
   ipcMain.on("renderer:recording-state", (_e, state: string) => {
     updateOverlayState(overlayWindow, state);
+    setTrayState(state);
   });
 
   ipcMain.handle(
@@ -200,6 +201,7 @@ function setupIpc() {
     const { injectText } = await import("../services/input-injection/inject.js");
     const res = await injectText(text);
     if (res.ok) trackFirstDictation();
+    if (text.trim()) setSetting("history", [{ text, at: new Date().toISOString() }, ...getSettings().history].slice(0, 100));
     return res;
   });
 
@@ -318,7 +320,15 @@ function setupIpc() {
 
 let isRecording = false;
 
+function sendAll(channel: string) {
+  mainWindow?.webContents.send(channel);
+  overlayWindow?.webContents.send(channel);
+  getOnboardingWindow()?.webContents.send(channel);
+}
+
 function handleHotkeyDown() {
+  // Modalità avvia/ferma: la seconda pressione chiude la registrazione.
+  if (isRecording && getSettings().hotkeyMode === "toggle") return void stopRecording();
   if (isRecording) return;
   isRecording = true;
   updateOverlayState(overlayWindow, "recording");
@@ -328,12 +338,25 @@ function handleHotkeyDown() {
 }
 
 function handleHotkeyUp() {
+  if (getSettings().hotkeyMode === "toggle") return;
+  stopRecording();
+}
+
+function stopRecording() {
   if (!isRecording) return;
   isRecording = false;
   updateOverlayState(overlayWindow, "processing");
   mainWindow?.webContents.send("hotkey:up");
   overlayWindow?.webContents.send("hotkey:up");
   getOnboardingWindow()?.webContents.send("hotkey:up");
+}
+
+function handleHotkeyCancel() {
+  if (!isRecording) return;
+  isRecording = false;
+  updateOverlayState(overlayWindow, "idle");
+  setTrayState("idle");
+  sendAll("hotkey:cancel");
 }
 
 app.whenReady().then(async () => {
@@ -361,7 +384,7 @@ app.whenReady().then(async () => {
 
   const hotkey = (settings.hotkey as string) || "Ctrl+Space";
   try {
-    registerHotkey(hotkey, handleHotkeyDown, handleHotkeyUp);
+    registerHotkey(hotkey, handleHotkeyDown, handleHotkeyUp, handleHotkeyCancel);
   } catch (err) {
     console.error("[voiceflow] hotkey registration failed:", err);
   }
@@ -373,7 +396,7 @@ app.whenReady().then(async () => {
       if (isHotkeyActive()) {
         unregisterHotkey();
       } else {
-        registerHotkey(hotkey, handleHotkeyDown, handleHotkeyUp);
+        registerHotkey(hotkey, handleHotkeyDown, handleHotkeyUp, handleHotkeyCancel);
       }
     },
     onQuit: () => {

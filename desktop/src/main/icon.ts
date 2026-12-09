@@ -12,10 +12,10 @@ import fs from "node:fs";
 const INLINE_TRAY_PNG =
   "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAM0lEQVR4nGNggILktI//ScEMyIBUzSiGkKsZbsjgNgAGRg0g0wB0MDBeoE9CojgzUZqdAdrlrKOPg2B1AAAAAElFTkSuQmCC";
 
-export function loadTrayIcon(): Electron.NativeImage {
+export function loadTrayIcon(file = "tray.png"): Electron.NativeImage {
   const candidates = [
-    process.env.VITE_PUBLIC ? path.join(process.env.VITE_PUBLIC, "tray.png") : null,
-    path.join(process.resourcesPath ?? "", "tray.png"),
+    process.env.VITE_PUBLIC ? path.join(process.env.VITE_PUBLIC, file) : null,
+    path.join(process.resourcesPath ?? "", file),
   ].filter((p): p is string => Boolean(p));
 
   for (const p of candidates) {
